@@ -3,6 +3,7 @@ using System;
 using System.Text.Json;
 using BrickVerse.Datamodel;
 using BrickVerse.Shared;
+using BrickVerse.Utils;
 using Godot;
 
 namespace BrickVerse.Creator.UI;
@@ -29,6 +30,7 @@ public partial class ForgeTab : VBoxContainer
 	private readonly ForgeMcpServer _mcp = new();
 	private string _forgeOrigin = "";
 	private Node? _cef;
+	internal static Node? SharedCef { get; private set; }
 	private Node? _browser;
 	private TextureRect? _surface;
 	private string _lastExternalUrl = "";
@@ -205,6 +207,7 @@ public partial class ForgeTab : VBoxContainer
 			return;
 		}
 		_cefInitialized = true;
+		SharedCef = _cef;
 		_forgeOrigin = new Uri(ForgeUrl).GetLeftPart(UriPartial.Authority);
 		var settings = new Godot.Collections.Dictionary
 		{
@@ -566,6 +569,8 @@ public partial class ForgeTab : VBoxContainer
 			ReportRecoverableError("Forge browser shutdown failed", ex);
 		}
 		_cefInitialized = false;
+		if (SharedCef == _cef)
+			SharedCef = null;
 		_cef = null;
 		base._ExitTree();
 	}

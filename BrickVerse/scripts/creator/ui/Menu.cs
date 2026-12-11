@@ -13,6 +13,7 @@ using BrickVerse.Creator.UI.Splashes;
 using BrickVerse.Creator.Utils;
 using BrickVerse.Datamodel;
 using BrickVerse.Datamodel.Creator;
+using BrickVerse.Datamodel.Services;
 using BrickVerse.Shared;
 using Godot;
 using static BrickVerse.Datamodel.Creator.CreatorAddons;
@@ -491,6 +492,32 @@ public sealed partial class Menu : PanelContainer
 					Pressed = () =>
 					{
 						CreatorService.Interface.OpenUploadVideoMenu();
+					},
+				},
+				new MenuSeperatorItem(),
+				new MenuButtonItem()
+				{
+					Text = "Record BrickVerse Clip",
+					Icon = "video",
+					Pressed = () =>
+					{
+						CaptureService? capture = World.Current?.Capture;
+						if (capture == null)
+							return;
+						if (capture.IsClipRecording)
+							capture.StopClipRecording();
+						else
+							capture.StartClipRecording();
+					},
+				},
+				new MenuButtonItem()
+				{
+					Text = "Edit & Publish Clip",
+					Icon = "video",
+					Pressed = () =>
+					{
+						var capture = World.Current?.Capture;
+						BrickVerse.Client.UI.Capture.ClipStudioWindow.Open(this, "creator", capture?.LastClipGameId, capture?.CurrentClipPath);
 					},
 				},
 			]

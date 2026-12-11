@@ -3,6 +3,8 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using BrickVerse.Attributes;
@@ -21,12 +23,26 @@ public sealed partial class CaptureService : Instance
 {
 	private const int CaptureCooldownSec = 3;
 	private const string CaptureSoundPath = "res://assets/audio/built-in/capture.ogg";
+	private const int ClipFramesPerSecond = 15;
+	private const int ClipMaxSeconds = 90;
 
 	private Vector2 _photoSizeLimit = new(2000, 2000);
 	private bool _debounce = false;
+	private double _clipFrameAccumulator;
+	private DateTime _clipStartedAt;
+	private int _clipFrameIndex;
+	private string? _clipFrameFolder;
+	private bool _clipEncoding;
+	private AudioEffectRecord? _clipAudio;
+	private string? _clipAudioBus;
+	public string? LastClipGameId { get; private set; }
 
 	public ImageTexture? CurrentPhoto = null;
 	public string? CurrentPhotoPath = null;
+	public string? CurrentClipPath { get; private set; }
+
+	[ScriptProperty]
+	public bool IsClipRecording { get; private set; }
 
 	[ScriptProperty]
 	public bool OnCooldown => _debounce;
@@ -62,6 +78,8 @@ public sealed partial class CaptureService : Instance
 
 	public override void ExitTree()
 	{
+		if (IsClipRecording)
+			StopClipRecording();
 		Root?.Input?.GodotInputEvent -= OnInput;
 		base.ExitTree();
 	}
@@ -79,14 +97,217 @@ public sealed partial class CaptureService : Instance
 
 	public override void Process(double delta)
 	{
+		if (IsClipRecording)
+		{
+			_clipFrameAccumulator += delta;
+			if (_clipFrameAccumulator >= 1d / ClipFramesPerSecond)
+			{
+				_clipFrameAccumulator %= 1d / ClipFramesPerSecond;
+				CaptureClipFrame();
+			}
+			if ((DateTime.UtcNow - _clipStartedAt).TotalSeconds >= ClipMaxSeconds)
+				StopClipRecording();
+		}
+
 		if (_spectatorCam == null || SpectatorAttach == null)
 		{
-			SetProcess(false);
+			if (!IsClipRecording)
+				SetProcess(false);
 			return;
 		}
 
 		_spectatorCam.GlobalTransform = SpectatorAttach.GetGlobalTransform();
 		base.Process(delta);
+	}
+
+	/// <summary>Starts a local, portrait-oriented Clip recording. Editing and publishing stay in the web Clip Studio.</summary>
+	public void StartClipRecording()
+	{
+		if (IsClipRecording || _clipEncoding || !CanCapture)
+			return;
+		if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS())
+		{
+			NotifyClip("Clip recording is available on desktop.", "Recording unavailable");
+			return;
+		}
+		string root = ProjectSettings.GlobalizePath("user://clip-recordings");
+		_clipFrameFolder = Path.Combine(root, Guid.NewGuid().ToString("N"));
+		Directory.CreateDirectory(_clipFrameFolder);
+		_clipFrameAccumulator = 0;
+		_clipFrameIndex = 0;
+		_clipStartedAt = DateTime.UtcNow;
+		CurrentClipPath = null;
+		LastClipGameId = Root.UniverseID > 0 ? Root.UniverseID.ToString() : null;
+		// Use the experience sound bus. Voice chat and the player's microphone are separate.
+		_clipAudioBus = Root.SoundService?.BusName;
+		if (_clipAudioBus != null)
+		{
+			int bus = AudioServer.GetBusIndex(_clipAudioBus);
+			if (bus >= 0)
+			{
+				_clipAudio = new AudioEffectRecord();
+				AudioServer.AddBusEffect(bus, _clipAudio);
+				_clipAudio.SetRecordingActive(true);
+			}
+		}
+		IsClipRecording = true;
+		SetProcess(true);
+		NotifyClip(
+			"Recording a portrait Clip. Open the menu again to stop (90 seconds max).",
+			"Clip recording started"
+		);
+	}
+
+	public async void StopClipRecording()
+	{
+		if (!IsClipRecording)
+			return;
+		IsClipRecording = false;
+		string? audioPath = FinishClipAudio();
+		if (_clipFrameFolder == null || _clipFrameIndex == 0)
+		{
+			NotifyClip(
+				"No frames were captured.",
+				"Clip recording failed"
+			);
+			return;
+		}
+
+		string frameFolder = _clipFrameFolder;
+		string videoFolder = Path.Combine(
+			System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyVideos),
+			"BrickVerse"
+		);
+		Directory.CreateDirectory(videoFolder);
+		string outputPath = Path.Combine(
+			videoFolder,
+			$"BrickVerseClip-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.mp4"
+		);
+		_clipEncoding = true;
+		NotifyClip(
+			"Preparing FFmpeg and encoding your recording…",
+			"Finishing Clip"
+		);
+		try
+		{
+			string encoder = await ClipEncoderInstaller.EnsureAsync();
+			(string Error, string Output) result = await Task.Run(() =>
+				EncodeClipFrames(encoder, frameFolder, outputPath, audioPath)
+			);
+			if (!string.IsNullOrWhiteSpace(result.Error))
+				throw new InvalidOperationException(result.Error);
+			CurrentClipPath = outputPath;
+			try
+			{
+				Directory.Delete(frameFolder, true);
+			}
+			catch (IOException) { }
+			NotifyClip(
+				"Your MP4 is ready. Open BrickVerse Clips to edit and publish it.",
+				"Clip saved"
+			);
+			OS.ShellShowInFileManager(outputPath);
+		}
+		catch (Exception exception)
+		{
+			NotifyClip(
+				$"{exception.Message} The captured frames remain at {frameFolder}.",
+				"Could not encode Clip"
+			);
+			GD.PushError(exception);
+		}
+		finally { _clipEncoding = false; }
+	}
+
+	private string? FinishClipAudio()
+	{
+		if (_clipAudio == null)
+			return null;
+		var recorder = _clipAudio;
+		_clipAudio = null;
+		recorder.SetRecordingActive(false);
+		int bus = _clipAudioBus == null ? -1 : AudioServer.GetBusIndex(_clipAudioBus);
+		if (bus >= 0)
+		{
+			for (int i = 0; i < AudioServer.GetBusEffectCount(bus); i++)
+			{
+				if (AudioServer.GetBusEffect(bus, i) != recorder)
+					continue;
+				AudioServer.RemoveBusEffect(bus, i);
+				break;
+			}
+		}
+		var recording = recorder.GetRecording();
+		if (recording == null || _clipFrameFolder == null)
+			return null;
+		string path = Path.Combine(_clipFrameFolder, "game-audio.wav");
+		return recording.SaveToWav(path) == Error.Ok ? path : null;
+	}
+
+	private void NotifyClip(string message, string title)
+	{
+		var notifications = Root?.CoreUI?.CoreUI?.NotificationCenter;
+		if (notifications != null)
+			notifications.FireMessage(message, title);
+		else
+			GD.Print($"{title}: {message}");
+	}
+
+	private void CaptureClipFrame()
+	{
+		if (_clipFrameFolder == null)
+			return;
+		Image source = GDNode.GetViewport().GetTexture().GetImage();
+		int cropWidth = Mathf.Min(source.GetWidth(), Mathf.RoundToInt(source.GetHeight() * 9f / 16f));
+		int cropHeight = Mathf.Min(source.GetHeight(), Mathf.RoundToInt(source.GetWidth() * 16f / 9f));
+		int cropX = Math.Max(0, (source.GetWidth() - cropWidth) / 2);
+		int cropY = Math.Max(0, (source.GetHeight() - cropHeight) / 2);
+		Image frame = source.GetRegion(new Rect2I(cropX, cropY, cropWidth, cropHeight));
+		frame.Resize(720, 1280, Image.Interpolation.Lanczos);
+		string path = Path.Combine(_clipFrameFolder, $"frame-{_clipFrameIndex:000000}.jpg");
+		Error error = frame.SaveJpg(path, 0.82f);
+		if (error == Error.Ok)
+			_clipFrameIndex++;
+		frame.Dispose();
+		source.Dispose();
+	}
+
+	private static (string Error, string Output) EncodeClipFrames(string encoder, string frames, string output, string? audio)
+	{
+		Godot.Collections.Array processOutput = [];
+		List<string> arguments =
+		[
+			"-y",
+			"-framerate",
+			ClipFramesPerSecond.ToString(),
+			"-i",
+			Path.Combine(frames, "frame-%06d.jpg"),
+		];
+		if (audio != null)
+			arguments.AddRange(["-i", audio, "-c:a", "aac", "-b:a", "128k", "-af", "apad", "-shortest"]);
+		arguments.AddRange([
+			"-c:v",
+			"libx264",
+			"-preset",
+			"veryfast",
+			"-maxrate",
+			"3400k",
+			"-bufsize",
+			"6800k",
+			"-pix_fmt",
+			"yuv420p",
+			"-movflags",
+			"+faststart",
+			output,
+		]);
+		long code = OS.Execute(encoder, arguments.ToArray(), processOutput, readStderr: true);
+		List<string> lines = [];
+		foreach (Variant line in processOutput)
+			lines.Add(line.AsString());
+		string text = string.Join("\n", lines);
+		return code == 0
+			? ("", text)
+			: ("FFmpeg could not encode the recording.", text);
 	}
 
 	public void OpenSpectatorView()
