@@ -181,7 +181,7 @@ public sealed partial class CaptureService : Instance
 		Directory.CreateDirectory(videoFolder);
 		string outputPath = Path.Combine(
 			videoFolder,
-			$"BrickVerseClip-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.mp4"
+			$"BrickVerseClip-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.webm"
 		);
 		_clipEncoding = true;
 		NotifyClip(
@@ -203,7 +203,7 @@ public sealed partial class CaptureService : Instance
 			}
 			catch (IOException) { }
 			NotifyClip(
-				"Your MP4 is ready. Open BrickVerse Clips to edit and publish it.",
+				"Your recording is ready. Open BrickVerse Clips to edit and publish it.",
 				"Clip saved"
 			);
 			OS.ShellShowInFileManager(outputPath);
@@ -284,20 +284,22 @@ public sealed partial class CaptureService : Instance
 			Path.Combine(frames, "frame-%06d.jpg"),
 		];
 		if (audio != null)
-			arguments.AddRange(["-i", audio, "-c:a", "aac", "-b:a", "128k", "-af", "apad", "-shortest"]);
+			arguments.AddRange(["-i", audio, "-c:a", "libopus", "-b:a", "96k", "-af", "apad", "-shortest"]);
 		arguments.AddRange([
 			"-c:v",
-			"libx264",
-			"-preset",
-			"veryfast",
+			"libvpx",
+			"-deadline",
+			"good",
+			"-cpu-used",
+			"5",
+			"-b:v",
+			"2400k",
 			"-maxrate",
 			"3400k",
 			"-bufsize",
 			"6800k",
 			"-pix_fmt",
 			"yuv420p",
-			"-movflags",
-			"+faststart",
 			output,
 		]);
 		long code = OS.Execute(encoder, arguments.ToArray(), processOutput, readStderr: true);

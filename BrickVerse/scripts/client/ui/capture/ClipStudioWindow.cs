@@ -42,7 +42,7 @@ public sealed partial class ClipStudioWindow : Window
 		content.AddChild(bar);
 		if (_recording != null)
 		{
-			var reveal = new Button { Text = "Show saved MP4" };
+			var reveal = new Button { Text = "Show recording" };
 			reveal.Pressed += () => OS.ShellShowInFileManager(_recording);
 			bar.AddChild(reveal);
 		}
