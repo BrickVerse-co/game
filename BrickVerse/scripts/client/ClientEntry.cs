@@ -17,6 +17,7 @@ using BrickVerse.Client.Settings.Appliers;
 using BrickVerse.Client.WebAPI;
 using BrickVerse.Datamodel;
 using BrickVerse.Datamodel.Services;
+using BrickVerse.Formats;
 using BrickVerse.Providers.CapturePublish;
 using BrickVerse.Schemas.API;
 using BrickVerse.Schemas.Debugger;
@@ -39,6 +40,7 @@ public sealed partial class ClientEntry : Node3D
 	private const int DefaultLocalPort = 24221;
 
 	public event Action? NetworkEssentialsReady;
+	public event Action? OfflineWorldReady;
 	public event Action? LeaveGameRequested;
 	public event Action? TargetServerReady;
 
@@ -108,6 +110,7 @@ public sealed partial class ClientEntry : Node3D
 			// Let the loading UI present the constructed-world state before world IO,
 			// replication, authentication, and asset initialization continue.
 			await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+			bool startedOfflinePackage = await LoadPackagedClientIfNeededAsync(launchOptions);
 
 #if CREATOR
 			ApplyCreatorTestToken(launchOptions.CreatorToken);
@@ -126,7 +129,7 @@ public sealed partial class ClientEntry : Node3D
 				await StartServerAsync(launchOptions);
 			}
 
-			if (launchOptions.IsClient)
+			if (launchOptions.IsClient && !startedOfflinePackage)
 			{
 				BV.Print("Starting client...");
 				await StartClientAsync(launchOptions);
@@ -175,6 +178,7 @@ public sealed partial class ClientEntry : Node3D
 		args.TryGetValue("ltrect", out string? localTestViewportRect);
 		args.TryGetValue("ltmode", out string? localTestPresentation);
 		args.TryGetValue("port", out string? serverPortText);
+		args.TryGetValue("package", out string? packagePath);
 
 		bool runAsServer =
 			string.Equals(networkMode, "server", StringComparison.OrdinalIgnoreCase)
@@ -192,6 +196,7 @@ public sealed partial class ClientEntry : Node3D
 			LocalTestViewportRect = localTestViewportRect,
 			LocalTestPresentation = localTestPresentation,
 			ServerPort = int.TryParse(serverPortText, out int serverPort) ? serverPort : null,
+			PackagePath = ClientExportRuntime.ResolvePackagePath(packagePath),
 		};
 
 #if ALLOW_SELFHOST
@@ -230,6 +235,29 @@ public sealed partial class ClientEntry : Node3D
 		*/
 
 		return options;
+	}
+
+	private async System.Threading.Tasks.Task<bool> LoadPackagedClientIfNeededAsync(
+		ClientLaunchOptions options
+	)
+	{
+		if (string.IsNullOrWhiteSpace(options.PackagePath))
+			return false;
+
+		string packagePath = ProjectSettings.GlobalizePath(options.PackagePath);
+		byte[] package = await System.IO.File.ReadAllBytesAsync(packagePath);
+		ClientExportManifest manifest = await ClientExportRuntime.MountPackageAsync(Root, package);
+		if (manifest.Mode == ClientExportMode.Online)
+			return false;
+
+		await DatamodelLoader.LoadWorldBytes(Root, package, options.WorldEntryPath);
+		Root.InvokeReady();
+		await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+		Root.DispatchClientScriptRun();
+		OfflineWorldReady?.Invoke();
+		DisplayServer.WindowSetTitle($"{Root.UniverseName} - BrickVerse");
+		BV.Print("Started offline packaged experience: ", packagePath);
+		return true;
 	}
 
 	private static void BootstrapRuntimeIdentityFromCommandLine()
@@ -996,6 +1024,7 @@ public sealed partial class ClientEntry : Node3D
 		public string? LocalTestViewportRect { get; set; }
 		public string? LocalTestPresentation { get; set; }
 		public string? LocalWorldPath { get; set; }
+		public string? PackagePath { get; set; }
 
 #if ALLOW_SELFHOST
 		public string LocalAddress { get; set; } = DefaultLocalAddress;

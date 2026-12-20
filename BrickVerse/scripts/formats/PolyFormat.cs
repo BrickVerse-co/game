@@ -188,6 +188,15 @@ public static partial class PolyFormat
 		return data;
 	}
 
+	public static byte[] WriteRootDataBytes(PolyRootData data, bool compress = true)
+	{
+		byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(
+			data,
+			PolyJSONGenerationContext.Default.PolyRootData
+		);
+		return compress ? CompressPolyContent(bytes) : bytes;
+	}
+
 	private static void NormalizeRootData(ref PolyRootData data)
 	{
 		data.Objects = (data.Objects ?? []).Where(obj => obj != null).ToArray();

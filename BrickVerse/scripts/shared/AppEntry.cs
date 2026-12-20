@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using BrickVerse.Client;
 using BrickVerse.DocsGen;
+using BrickVerse.Formats;
 using Godot;
 using static BrickVerse.Shared.Globals;
 #if DEBUG
@@ -95,7 +96,11 @@ public partial class AppEntry : Node
 		{
 			entry = AppEntryEnum.Creator;
 		}
-		if (ShouldOpenAppShell(Globals.UsesMobileUI, isStandaloneClientShell, cmdargs))
+		cmdargs.TryGetValue("package", out string? configuredPackage);
+		string? packagedPath = ClientExportRuntime.ResolvePackagePath(configuredPackage);
+		bool offlinePackage = !isCreator && !OS.HasFeature("creator") && packagedPath != null
+			&& ClientExportRuntime.ReadManifest(ProjectSettings.GlobalizePath(packagedPath)).Mode == ClientExportMode.Offline;
+		if (!offlinePackage && ShouldOpenAppShell(Globals.UsesMobileUI, isStandaloneClientShell, cmdargs))
 		{
 			entry = AppEntryEnum.MobileUI;
 		}

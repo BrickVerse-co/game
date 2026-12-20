@@ -14,6 +14,7 @@ using BrickVerse.Creator.Utils;
 using BrickVerse.Datamodel;
 using BrickVerse.Datamodel.Creator;
 using BrickVerse.Datamodel.Services;
+using BrickVerse.Formats;
 using BrickVerse.Shared;
 using Godot;
 using static BrickVerse.Datamodel.Creator.CreatorAddons;
@@ -185,6 +186,14 @@ public sealed partial class Menu : PanelContainer
 						],
 					},
 					Pressed = CreatorService.SaveCurrentFileAs,
+				},
+				new MenuSeperatorItem(),
+				new MenuButtonItem()
+				{
+					Text = "Export Client...",
+					Icon = "download",
+					RequireGameOpen = true,
+					Pressed = ClientExportDialog.Open,
 				},
 				new MenuSeperatorItem(),
 				new MenuButtonItem()
