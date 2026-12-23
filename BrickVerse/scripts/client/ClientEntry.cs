@@ -179,6 +179,7 @@ public sealed partial class ClientEntry : Node3D
 		args.TryGetValue("ltmode", out string? localTestPresentation);
 		args.TryGetValue("port", out string? serverPortText);
 		args.TryGetValue("package", out string? packagePath);
+		args.TryGetValue("assignment-file", out string? assignmentFile);
 
 		bool runAsServer =
 			string.Equals(networkMode, "server", StringComparison.OrdinalIgnoreCase)
@@ -197,6 +198,10 @@ public sealed partial class ClientEntry : Node3D
 			LocalTestPresentation = localTestPresentation,
 			ServerPort = int.TryParse(serverPortText, out int serverPort) ? serverPort : null,
 			PackagePath = ClientExportRuntime.ResolvePackagePath(packagePath),
+			WarmPool = args.ContainsKey("warm-pool"),
+			AssignmentFile = string.IsNullOrWhiteSpace(assignmentFile)
+				? "/run/brickverse/assignment.env"
+				: assignmentFile,
 		};
 
 #if ALLOW_SELFHOST
@@ -576,6 +581,11 @@ public sealed partial class ClientEntry : Node3D
 
 	private async System.Threading.Tasks.Task StartServerAsync(ClientLaunchOptions options)
 	{
+		if (options.WarmPool && string.IsNullOrWhiteSpace(options.AuthToken))
+		{
+			await WaitForWarmAssignmentAsync(options);
+		}
+
 		if (!string.IsNullOrWhiteSpace(options.AuthToken))
 		{
 			await StartProductionServerAsync(options);
@@ -585,6 +595,42 @@ public sealed partial class ClientEntry : Node3D
 #if ALLOW_SELFHOST
 		await StartLocalServerAsync(options.LocalPort);
 #endif
+	}
+
+	private async System.Threading.Tasks.Task WaitForWarmAssignmentAsync(
+		ClientLaunchOptions options
+	)
+	{
+		BV.Print("Warm runtime initialized; waiting for a world assignment...");
+		Engine.MaxFps = 5;
+		while (IsInsideTree())
+		{
+			if (System.IO.File.Exists(options.AssignmentFile))
+			{
+				string[] lines = await System.IO.File.ReadAllLinesAsync(options.AssignmentFile);
+				Dictionary<string, string> assignment = lines
+					.Select(line => line.Split('=', 2))
+					.Where(parts => parts.Length == 2)
+					.ToDictionary(parts => parts[0].Trim(), parts => parts[1].Trim());
+				assignment.TryGetValue("TOKEN", out string? token);
+				assignment.TryGetValue("PORT", out string? portText);
+				if (string.IsNullOrWhiteSpace(token))
+					throw new InvalidOperationException("Warm assignment did not include a host token.");
+				if (!int.TryParse(portText, out int port) || port is < 1 or > 65535)
+					throw new InvalidOperationException("Warm assignment included an invalid server port.");
+
+				options.AuthToken = token;
+				options.ServerPort = port;
+				System.IO.File.Delete(options.AssignmentFile);
+				ApplyRuntimeIdentity(options);
+				BV.Print("Warm runtime received a world assignment.");
+				return;
+			}
+
+			await System.Threading.Tasks.Task.Delay(50);
+		}
+
+		throw new InvalidOperationException("Warm runtime left the scene tree before assignment.");
 	}
 
 	private async System.Threading.Tasks.Task StartProductionServerAsync(
@@ -1025,6 +1071,8 @@ public sealed partial class ClientEntry : Node3D
 		public string? LocalTestPresentation { get; set; }
 		public string? LocalWorldPath { get; set; }
 		public string? PackagePath { get; set; }
+		public bool WarmPool { get; set; }
+		public string AssignmentFile { get; set; } = "/run/brickverse/assignment.env";
 
 #if ALLOW_SELFHOST
 		public string LocalAddress { get; set; } = DefaultLocalAddress;
