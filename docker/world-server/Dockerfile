@@ -19,7 +19,9 @@ WORKDIR /opt/brickverse
 COPY . ./
 RUN chmod +x BrickVerseServer.x86_64 \
     && useradd --system --uid 10001 --home /opt/brickverse brickverse \
+    && mkdir -p /run/brickverse \
     && chown -R brickverse:brickverse /opt/brickverse
+RUN chown -R brickverse:brickverse /run/brickverse
 
 # Fail the image build if an exported native library requires a newer glibc
 # or another shared dependency that this runtime image does not provide.

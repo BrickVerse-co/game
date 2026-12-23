@@ -39,6 +39,7 @@ jobs:
       release_branch: ${{ github.ref_name }}
     permissions:
       contents: read
+      packages: write
     secrets: inherit
 
   build-client:
