@@ -83,6 +83,10 @@ jobs:
           fetch-depth: 1
           submodules: recursive
 
+      - name: Stamp network compatibility revision
+        shell: bash
+        run: bash .github/scripts/network-revision.sh
+
       - name: Verify Git LFS assets
         shell: bash
         run: |
@@ -343,17 +347,9 @@ jobs:
 
           $packageSha = (Get-FileHash -LiteralPath $packagePath -Algorithm SHA256).Hash.ToLowerInvariant()
           $executableSha = (Get-FileHash -LiteralPath "$exportDirectory\BrickVerse.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
-          # OfficialClientIntegrity hashes its own BrickVerse.dll when the managed
-          # assembly is exported. If it is embedded, it falls back to the executable.
-          $managedFile = Get-ChildItem -LiteralPath $exportDirectory -Recurse -File -Filter 'BrickVerse.dll' |
-            Sort-Object FullName |
-            Select-Object -First 1
-          $managedSha = if ($null -ne $managedFile) {
-            (Get-FileHash -LiteralPath $managedFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          }
-          else {
-            $executableSha
-          }
+          $managedFiles = @(Get-ChildItem -LiteralPath $exportDirectory -Recurse -File -Filter 'BrickVerse.dll')
+          if ($managedFiles.Count -ne 1) { throw "Expected exactly one exported BrickVerse.dll" }
+          $managedSha = (Get-FileHash -LiteralPath $managedFiles[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
 
           $version = "${{ env.RELEASE_CHANNEL }}-${{ github.run_number }}"
           $blobPath = "binaries/${{ env.APP }}/windows/${{ env.RELEASE_CHANNEL }}/$version/BrickVerse-Windows.zip"
@@ -387,6 +383,7 @@ jobs:
             branch = "${{ env.REGISTRATION_BRANCH }}"
             app = "${{ env.APP }}"
             version = "${{ steps.release.outputs.version }}"
+            networkRevision = $env:NETWORK_REVISION
             buildNumber = [int]"${{ github.run_number }}"
             windows = "${{ steps.release.outputs.file_url }}"
             windowsExecutableSha256 = "${{ steps.release.outputs.executable_sha }}"
@@ -465,17 +462,9 @@ jobs:
             EXECUTABLE_SHA=""
           fi
 
-          # OfficialClientIntegrity hashes its own BrickVerse.dll when the managed
-          # assembly is exported. If it is embedded, it falls back to the executable.
-          MANAGED_FILE="$(find "$EXPORT_DIR" -type f -name "BrickVerse.dll" | sort | head -n 1 || true)"
-          if [[ -n "$MANAGED_FILE" ]]; then
-            MANAGED_SHA="$(sha256sum "$MANAGED_FILE" | awk '{print $1}')"
-          elif [[ -n "$PRIMARY_FILE" ]]; then
-            MANAGED_SHA="$EXECUTABLE_SHA"
-          else
-            echo "Could not find the exported executable or BrickVerse.dll under $EXPORT_DIR." >&2
-            exit 1
-          fi
+          MANAGED_FILE="$(find "$EXPORT_DIR" -type f -name "BrickVerse.dll")"
+          [[ -f "$MANAGED_FILE" ]] || { echo "Expected exactly one exported BrickVerse.dll" >&2; exit 1; }
+          MANAGED_SHA="$(sha256sum "$MANAGED_FILE" | awk '{print $1}')"
 
           echo "package_sha=$PACKAGE_SHA" >> "$GITHUB_OUTPUT"
           echo "executable_sha=$EXECUTABLE_SHA" >> "$GITHUB_OUTPUT"
@@ -534,6 +523,7 @@ jobs:
               branch: $branch,
               app: $app,
               version: $version,
+              networkRevision: env.NETWORK_REVISION,
               buildNumber: $buildNumber,
               ($platform): $fileUrl,
               ($platform + "ExecutableSha256"): $executableSha,

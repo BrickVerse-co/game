@@ -47,6 +47,10 @@ jobs:
           fetch-depth: 1
           submodules: recursive
 
+      - name: Stamp network compatibility revision
+        shell: bash
+        run: bash .github/scripts/network-revision.sh
+
       - name: Set up .NET
         uses: actions/setup-dotnet@v5
         with:
