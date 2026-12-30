@@ -80,6 +80,7 @@ public partial class UILoadingScreen : Control
 	private void NetworkEssentialsReady()
 	{
 		_entry.NetworkEssentialsReady -= NetworkEssentialsReady;
+		_entry.OfflineWorldReady += OnClientReady;
 
 		_entry.NetworkService.ClientConnectedToServer += OnClientConnectedToServer;
 		_entry.NetworkService.ClientJoinStatusChanged += OnClientJoinStatusChanged;
@@ -106,6 +107,7 @@ public partial class UILoadingScreen : Control
 		else
 			_entry.Root.WorldMediaReady += OnWorldMediaReady;
 	}
+
 
 	private void SetStatusText(string text)
 	{

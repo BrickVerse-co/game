@@ -39,6 +39,7 @@ jobs:
       release_branch: ${{ github.ref_name }}
     permissions:
       contents: read
+      packages: write
     secrets: inherit
 
   build-client:
@@ -220,6 +221,9 @@ jobs:
         run: |
           set -euo pipefail
           dotnet restore "${{ github.workspace }}/${{ env.PROJECT_FILE }}"
+          dotnet build "${{ github.workspace }}/${{ env.PROJECT_FILE }}" \
+            --configuration Debug \
+            --no-restore
           dotnet build "${{ github.workspace }}/${{ env.PROJECT_FILE }}" \
             --configuration ExportRelease \
             --no-restore

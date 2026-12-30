@@ -53,7 +53,17 @@ public class BVAssetProvider : IAssetProvider
 	{
 		string url = GetAssetServeURL(item.ID, item.Type);
 		byte[] buffer;
-		if (item.ID.StartsWith("temp:", StringComparison.Ordinal))
+		byte[]? packaged = ClientExportRuntime.TryReadPackagedAsset(
+			BrickVerse.Datamodel.World.Current,
+			item.Type,
+			item.ID
+		);
+		if (packaged != null)
+		{
+			buffer = packaged;
+			url = "bvxlo://" + ClientExportRuntime.GetAssetArchivePath(item.Type, item.ID);
+		}
+		else if (item.ID.StartsWith("temp:", StringComparison.Ordinal))
 		{
 			buffer =
 				BrickVerse.Datamodel.World.Current?.IO.ReadBytesFromID(item.ID)
@@ -66,6 +76,8 @@ public class BVAssetProvider : IAssetProvider
 		else
 			try
 			{
+				if (ClientExportRuntime.IsOffline)
+					throw new FileNotFoundException("Asset is missing from the offline package.", item.ID);
 				buffer = await GetResourceBuffer(url, item.Type, item.ID);
 			}
 			catch (Exception exception) when (item.Type == ResourceType.Mesh)
@@ -167,6 +179,11 @@ public class BVAssetProvider : IAssetProvider
 			default:
 				throw new NotImplementedException();
 		}
+	}
+
+	public Task<byte[]> FetchRawResourceAsync(ResourceType type, string assetId)
+	{
+		return GetResourceBuffer(GetAssetServeURL(assetId, type), type, assetId);
 	}
 
 	private static async Task<CacheItem> UseUnavailableMesh(

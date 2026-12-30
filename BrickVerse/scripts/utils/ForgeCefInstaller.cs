@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 
-namespace BrickVerse.Creator.UI;
+namespace BrickVerse.Utils;
 
 internal static class ForgeCefInstaller
 {
@@ -33,7 +33,10 @@ internal static class ForgeCefInstaller
 			string installRoot = ProjectSettings.GlobalizePath($"user://forge/gdcef/{Version}");
 			string manifestPath = Path.Combine(installRoot, "gdcef.gdextension");
 			if (IsComplete(installRoot, platform))
+			{
+				WriteManifest(installRoot, installRoot, platform);
 				return manifestPath;
+			}
 
 			string stagingRoot = installRoot + ".installing";
 			string archivePath = Path.Combine(
@@ -77,7 +80,7 @@ internal static class ForgeCefInstaller
 				}
 
 				ExtractCurrentPlatform(archivePath, stagingRoot, platform);
-				WriteManifest(stagingRoot, platform);
+				WriteManifest(stagingRoot, installRoot, platform);
 				MakeExecutablesRunnable(stagingRoot, platform);
 				if (!IsComplete(stagingRoot, platform))
 					throw new InvalidDataException("The downloaded gdCEF runtime is incomplete.");
@@ -128,7 +131,7 @@ internal static class ForgeCefInstaller
 		}
 	}
 
-	private static void WriteManifest(string root, string platform)
+	private static void WriteManifest(string stagingRoot, string root, string platform)
 	{
 		string library = platform switch
 		{
@@ -151,7 +154,7 @@ internal static class ForgeCefInstaller
 			_ => string.Empty,
 		};
 		File.WriteAllText(
-			Path.Combine(root, "gdcef.gdextension"),
+			Path.Combine(stagingRoot, "gdcef.gdextension"),
 			$"[configuration]\nentry_symbol = \"gdcef_library_init\"\ncompatibility_minimum = 4.2\n\n[libraries]\n{feature}.debug = \"{libraryPath}\"\n{feature}.release = \"{libraryPath}\"\n{dependencies}"
 		);
 	}

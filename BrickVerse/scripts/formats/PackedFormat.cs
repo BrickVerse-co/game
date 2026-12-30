@@ -493,7 +493,9 @@ public static partial class PackedFormat
 			return extracted;
 		});
 
+		ClientExportRuntime.PreserveMountedFiles(root.IO.FileStructure, files);
 		root.IO.FileStructure = files;
+		ClientExportRuntime.LoadFrom(files);
 		if (files.TryGetValue("index.json", out byte[]? indexBytes))
 		{
 			Dictionary<string, string>? indexToFile = JsonSerializer.Deserialize(
@@ -555,7 +557,9 @@ public static partial class PackedFormat
 			files[relativePath] = content;
 		}
 
+		ClientExportRuntime.PreserveMountedFiles(root.IO.FileStructure, files);
 		root.IO.FileStructure = files;
+		ClientExportRuntime.LoadFrom(files);
 
 		// Read index
 		if (files.TryGetValue("index.json", out byte[]? indexBytes))

@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using BrickVerse.Attributes;
 using BrickVerse.Client;
 using BrickVerse.Datamodel.Services;
+using BrickVerse.Formats;
 using BrickVerse.Networking;
 using BrickVerse.Schemas.API;
 using BrickVerse.Scripting;
@@ -650,7 +651,7 @@ public sealed partial class World : Instance
 	private async void FetchWorldInfo(bool forceRefresh = false)
 	{
 		// We need the World ID to fetch the world info, so if it's not set yet, we can't proceed
-		if (WorldID == 0)
+		if (WorldID == 0 || ClientExportRuntime.IsOffline)
 		{
 			return;
 		}

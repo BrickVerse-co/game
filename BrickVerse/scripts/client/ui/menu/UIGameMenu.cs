@@ -68,6 +68,8 @@ public partial class UIGameMenu : Control
 
 	[Export]
 	private Button _respawnButton = null!;
+	private Button _recordClipButton = null!;
+	private Button _editClipButton = null!;
 	private readonly List<Button> _railButtons = [];
 
 	public bool IsShowing = false;
@@ -89,6 +91,17 @@ public partial class UIGameMenu : Control
 		_moreButton.Pressed += OpenOverview;
 		_contentCloseButton.Pressed += CloseContent;
 		_screenshotButton.Pressed += TakeScreenshot;
+		_recordClipButton = new Button
+		{
+			Text = "Record Clip",
+			TooltipText = "Record a portrait BrickVerse Clip",
+		};
+		_screenshotButton.GetParent().AddChild(_recordClipButton);
+		_screenshotButton.GetParent().MoveChild(_recordClipButton, _screenshotButton.GetIndex());
+		_recordClipButton.Pressed += ToggleClipRecording;
+		_editClipButton = new Button { Text = "Clip Studio", TooltipText = "Edit and publish a recorded Clip" };
+		_screenshotButton.GetParent().AddChild(_editClipButton);
+		_editClipButton.Pressed += OpenClipStudio;
 		_respawnButton.Pressed += Respawn;
 		Resized += RefreshSize;
 		_railButtons.AddRange([_inviteFriendsButton, _controlsButton]);
@@ -106,6 +119,8 @@ public partial class UIGameMenu : Control
 		_moreButton.Pressed -= OpenOverview;
 		_contentCloseButton.Pressed -= CloseContent;
 		_screenshotButton.Pressed -= TakeScreenshot;
+		_recordClipButton.Pressed -= ToggleClipRecording;
+		_editClipButton.Pressed -= OpenClipStudio;
 		_respawnButton.Pressed -= Respawn;
 		Resized -= RefreshSize;
 		base._ExitTree();
@@ -117,6 +132,21 @@ public partial class UIGameMenu : Control
 	{
 		HideMenu();
 		CoreUI.Root.Capture.TakePhoto();
+	}
+
+	private void ToggleClipRecording()
+	{
+		HideMenu();
+		if (CoreUI.Root.Capture.IsClipRecording)
+			CoreUI.Root.Capture.StopClipRecording();
+		else
+			CoreUI.Root.Capture.StartClipRecording();
+	}
+
+	private void OpenClipStudio()
+	{
+		var capture = CoreUI.Root.Capture;
+		BrickVerse.Client.UI.Capture.ClipStudioWindow.Open(this, "engine", capture.LastClipGameId, capture.CurrentClipPath);
 	}
 
 	private void Respawn()
@@ -206,6 +236,8 @@ public partial class UIGameMenu : Control
 			? (CoreUI.Root.IsLocalTest ? "Local Playtest" : "BrickVerse Experience")
 			: CoreUI.Root.UniverseName;
 		_respawnButton.Disabled = !CoreUI.Service.CanRespawn;
+		_recordClipButton.Text = CoreUI.Root.Capture.IsClipRecording ? "Stop Clip" : "Record Clip";
+		_editClipButton.Visible = CoreUI.Root.Capture.CurrentClipPath != null;
 		_contentPanel.Visible = false;
 		_navigationPanel.Visible = true;
 		RefreshSize();
