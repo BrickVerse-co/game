@@ -13,6 +13,7 @@ on:
       - ".github/workflows/build-client.yml"
       - ".github/scripts/export-windows.ps1"
       - ".github/scripts/network-revision.sh"
+      - ".github/scripts/hash-client-assembly.sh"
 
 permissions:
   contents: read
@@ -437,9 +438,7 @@ jobs:
             exit 1
           fi
 
-          MANAGED_FILE="$(find "$EXPORT_DIR" -type f -name "BrickVerse.dll")"
-          [[ -f "$MANAGED_FILE" ]] || { echo "Expected exactly one exported BrickVerse.dll" >&2; exit 1; }
-          MANAGED_SHA="$(sha256sum "$MANAGED_FILE" | awk '{print $1}')"
+          MANAGED_SHA="$(bash .github/scripts/hash-client-assembly.sh "$EXPORT_DIR" "${{ matrix.platform }}")"
 
           echo "package_sha=$PACKAGE_SHA" >> "$GITHUB_OUTPUT"
           echo "executable_sha=$EXECUTABLE_SHA" >> "$GITHUB_OUTPUT"
