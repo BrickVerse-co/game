@@ -12,6 +12,7 @@ on:
       - "global.json"
       - ".github/workflows/build-creator.yml"
       - ".github/scripts/export-windows.ps1"
+      - ".github/scripts/network-revision.sh"
 
 permissions:
   contents: read
@@ -29,7 +30,6 @@ env:
   APP: creator
   BUILD_DISPLAY_NAME: Creator
   RELEASE_CHANNEL: ${{ github.ref_name == 'beta' && 'beta' || 'prod' }}
-  REGISTRATION_BRANCH: ${{ github.ref_name == 'beta' && 'beta' || 'main' }}
   BV_BUILD_TARGET: CREATOR
 
 jobs:
@@ -73,6 +73,10 @@ jobs:
           lfs: true
           fetch-depth: 1
           submodules: recursive
+
+      - name: Stamp network compatibility revision
+        shell: bash
+        run: bash .github/scripts/network-revision.sh
 
       - name: Verify Git LFS assets
         shell: bash
@@ -351,30 +355,9 @@ jobs:
             --name "${{ steps.release.outputs.blob_path }}" `
             --file "${{ github.workspace }}\dist\BrickVerseCreator-Windows.zip" `
             --content-type "application/zip" `
-            --overwrite true
+            --metadata "executable_sha256=${{ steps.release.outputs.executable_sha }}" "managed_sha256=${{ steps.release.outputs.managed_sha }}" "network_revision=$env:NETWORK_REVISION" `
+            --overwrite false
           if ($LASTEXITCODE -ne 0) { throw "Azure upload failed with exit code $LASTEXITCODE." }
-
-      - name: Register binary
-        if: matrix.platform == 'windows'
-        shell: pwsh
-        run: |
-          $payload = [ordered]@{
-            branch = "${{ env.REGISTRATION_BRANCH }}"
-            app = "${{ env.APP }}"
-            version = "${{ steps.release.outputs.version }}"
-            buildNumber = [int]"${{ github.run_number }}"
-            windows = "${{ steps.release.outputs.file_url }}"
-            windowsExecutableSha256 = "${{ steps.release.outputs.executable_sha }}"
-            windowsManagedSha256 = "${{ steps.release.outputs.managed_sha }}"
-            windowsPackageSha256 = "${{ steps.release.outputs.package_sha }}"
-          }
-          $payload | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath registration.json -Encoding utf8NoBOM
-          curl.exe --fail-with-body --request POST `
-            "${{ secrets.BRICKVERSE_API_URL }}/api/v3/binaries/register" `
-            --header "Content-Type: application/json" `
-            --header "Authorization: Bearer ${{ secrets.GH_WORKFLOW_SECRET }}" `
-            --data-binary "@registration.json"
-          if ($LASTEXITCODE -ne 0) { throw "Binary registration failed with exit code $LASTEXITCODE." }
 
       - name: Notify Discord
         if: success() && matrix.platform == 'windows'
@@ -424,14 +407,15 @@ jobs:
             PRIMARY_FILE="$(find "$EXPORT_DIR" -type f -path "*/Contents/MacOS/*" | sort | head -n 1 || true)"
           else
             PRIMARY_FILE="$(find "$EXPORT_DIR" -maxdepth 2 -type f \
-              \( -name "${{ matrix.executable_glob }}" -o -name "*.pck" \) \
+              -name "${{ matrix.executable_glob }}" \
               | sort | head -n 1 || true)"
           fi
 
           if [[ -n "$PRIMARY_FILE" ]]; then
             EXECUTABLE_SHA="$(sha256sum "$PRIMARY_FILE" | awk '{print $1}')"
           else
-            EXECUTABLE_SHA=""
+            echo "Missing Creator executable" >&2
+            exit 1
           fi
 
           MANAGED_SHA="$(find "$EXPORT_DIR" -type f \
@@ -471,42 +455,8 @@ jobs:
               --name "${{ steps.metadata.outputs.blob_path }}" \
               --file "${{ github.workspace }}/dist/${{ matrix.package_name }}" \
               --content-type "application/zip" \
-              --overwrite true
-
-      - name: Register binary
-        if: matrix.platform != 'windows'
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          PLATFORM="${{ matrix.platform }}"
-
-          jq -n \
-            --arg branch "${{ env.REGISTRATION_BRANCH }}" \
-            --arg app "${{ env.APP }}" \
-            --arg version "${{ steps.metadata.outputs.version }}" \
-            --argjson buildNumber "${{ github.run_number }}" \
-            --arg platform "$PLATFORM" \
-            --arg fileUrl "${{ steps.metadata.outputs.file_url }}" \
-            --arg executableSha "${{ steps.hash.outputs.executable_sha }}" \
-            --arg managedSha "${{ steps.hash.outputs.managed_sha }}" \
-            --arg packageSha "${{ steps.hash.outputs.package_sha }}" \
-            '{
-              branch: $branch,
-              app: $app,
-              version: $version,
-              buildNumber: $buildNumber,
-              ($platform): $fileUrl,
-              ($platform + "ExecutableSha256"): $executableSha,
-              ($platform + "ManagedSha256"): $managedSha,
-              ($platform + "PackageSha256"): $packageSha
-            }' > registration.json
-
-          curl --fail-with-body -X POST \
-            "${{ secrets.BRICKVERSE_API_URL }}/api/v3/binaries/register" \
-            -H "Content-Type: application/json" \
-            -H "Authorization: Bearer ${{ secrets.GH_WORKFLOW_SECRET }}" \
-            --data-binary @registration.json
+              --metadata "executable_sha256=${{ steps.hash.outputs.executable_sha }}" "managed_sha256=${{ steps.hash.outputs.managed_sha }}" "network_revision=${{ env.NETWORK_REVISION }}" \
+              --overwrite false
 
       - name: Notify Discord
         if: success() && matrix.platform != 'windows'

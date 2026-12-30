@@ -603,10 +603,13 @@ public sealed partial class ClientEntry : Node3D
 	{
 		BV.Print("Warm runtime initialized; waiting for a world assignment...");
 		Engine.MaxFps = 5;
+		string readyFile = options.AssignmentFile + ".ready";
+		System.IO.File.WriteAllText(readyFile, "ready");
 		while (IsInsideTree())
 		{
 			if (System.IO.File.Exists(options.AssignmentFile))
 			{
+				System.IO.File.Delete(readyFile);
 				string[] lines = await System.IO.File.ReadAllLinesAsync(options.AssignmentFile);
 				Dictionary<string, string> assignment = lines
 					.Select(line => line.Split('=', 2))

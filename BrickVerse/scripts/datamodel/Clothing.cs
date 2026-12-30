@@ -65,7 +65,7 @@ public partial class Clothing : Instance
 
 				if (_asset.IsResourceLoaded && _asset.Resource != null)
 					OnResourceLoaded(_asset.Resource);
-				else
+				else if (!BrickVerse.Shared.Globals.IsServerBuild)
 					_asset.QueueLoadResource();
 			}
 

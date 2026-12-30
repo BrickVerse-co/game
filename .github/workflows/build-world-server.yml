@@ -161,8 +161,6 @@ jobs:
         with:
           images: ${{ env.IMAGE_NAME }}
           tags: |
-            type=raw,value=latest,enable=${{ env.RELEASE_BRANCH == 'main' }}
-            type=raw,value=beta,enable=${{ env.RELEASE_BRANCH == 'beta' }}
             type=raw,value=${{ env.RELEASE_BRANCH }}-${{ github.run_number }}
 
       - name: Build and push world server image
@@ -186,9 +184,8 @@ jobs:
           docker run -d --name world-server-warm-smoke \
             "$IMAGE" -network server -warm-pool -port 24221
           trap 'docker logs world-server-warm-smoke; docker rm -f world-server-warm-smoke' EXIT
-          for attempt in {1..30}; do
-            if docker logs world-server-warm-smoke 2>&1 | grep -q \
-              'Warm runtime initialized; waiting for a world assignment'; then
+          for attempt in {1..60}; do
+            if docker exec world-server-warm-smoke test -f /run/brickverse/assignment.env.ready; then
               exit 0
             fi
             if [[ "$(docker inspect -f '{{.State.Running}}' world-server-warm-smoke)" != "true" ]]; then
@@ -197,3 +194,13 @@ jobs:
             sleep 1
           done
           exit 1
+
+      - name: Promote verified server image
+        if: env.RELEASE_BRANCH == 'main' || env.RELEASE_BRANCH == 'beta'
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG=beta
+          if [[ "$RELEASE_BRANCH" == main ]]; then TAG=latest; fi
+          docker buildx imagetools create --tag "$IMAGE_NAME:$TAG" \
+            "$IMAGE_NAME:$RELEASE_BRANCH-${{ github.run_number }}"

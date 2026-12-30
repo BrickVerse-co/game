@@ -777,7 +777,7 @@ public sealed partial class Globals : Node
 		};
 
 		// Set app icon
-		if (iconToLoad != null)
+		if (iconToLoad != null && !IsServerBuild && DisplayServer.GetName() != "headless")
 		{
 			string platform = "windows";
 
