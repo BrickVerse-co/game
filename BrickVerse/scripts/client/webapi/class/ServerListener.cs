@@ -45,6 +45,9 @@ internal sealed class ServerListener : IServerListener
 			["StartedAtUnix"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
 		};
 
+		string revision = Godot.ProjectSettings.GetSetting("brickverse/build/network_revision", "").AsString();
+		if (!string.IsNullOrEmpty(revision))
+			body["NetworkRevision"] = revision;
 		string json = JsonSerializer.Serialize(body);
 
 		using HttpRequestMessage request = CreateJsonRequest(
