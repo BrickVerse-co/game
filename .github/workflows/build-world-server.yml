@@ -36,6 +36,7 @@ env:
 
 jobs:
   build-export:
+    if: inputs.publish != true || (github.ref_name != 'main' && github.ref_name != 'beta')
     name: Export Linux world server
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -49,112 +50,18 @@ jobs:
           ref: ${{ github.sha }}
           lfs: true
           fetch-depth: 1
+          persist-credentials: false
           submodules: recursive
 
-      - name: Set up .NET
-        uses: actions/setup-dotnet@v5
+      - name: Build and validate server export
+        uses: ./.github/actions/world-server-export
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
-
-      - name: Cache NuGet and Godot
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.nuget/packages
-            ${{ runner.temp }}/godot-editor
-            ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATE_VERSION }}
-          key: world-server-${{ runner.os }}-${{ env.GODOT_VERSION }}-${{ hashFiles('BrickVerse/**/*.csproj', 'BrickVerse.SourceGen/**/*.csproj') }}
-          restore-keys: world-server-${{ runner.os }}-${{ env.GODOT_VERSION }}-
-
-      - name: Restore imported asset cache
-        uses: actions/cache@v4
-        with:
-          path: ${{ github.workspace }}/${{ env.PROJECT_DIR }}/.godot/imported
-          key: godot-imports-${{ runner.os }}-v3-${{ env.GODOT_VERSION }}-${{ hashFiles('BrickVerse/project.godot', 'BrickVerse/export_presets.cfg', 'BrickVerse/**/*.import', 'BrickVerse/assets/**/*') }}
-          restore-keys: godot-imports-${{ runner.os }}-v3-${{ env.GODOT_VERSION }}-
-
-      - name: Stamp network compatibility revision
-        shell: bash
-        run: bash .github/scripts/network-revision.sh
-
-      - name: Install Godot .NET and export templates
-        shell: bash
-        run: |
-          set -euo pipefail
-          GODOT_DIR="${{ runner.temp }}/godot-editor"
-          GODOT_BINARY="$(find "$GODOT_DIR" -type f -name 'Godot_*_mono_linux.x86_64' -print -quit 2>/dev/null || true)"
-          if [[ -z "$GODOT_BINARY" ]]; then
-            ARCHIVE="${{ runner.temp }}/godot.zip"
-            rm -rf "$GODOT_DIR"
-            mkdir -p "$GODOT_DIR"
-            curl --fail --location --retry 3 \
-              --output "$ARCHIVE" \
-              "https://github.com/godotengine/godot/releases/download/${{ env.GODOT_VERSION }}/Godot_v${{ env.GODOT_VERSION }}_mono_linux_x86_64.zip"
-            unzip -q "$ARCHIVE" -d "$GODOT_DIR"
-            GODOT_BINARY="$(find "$GODOT_DIR" -type f -name 'Godot_*_mono_linux.x86_64' -print -quit)"
-          fi
-          chmod +x "$GODOT_BINARY"
-          ln -sf "$GODOT_BINARY" "${{ runner.temp }}/godot"
-          echo "${{ runner.temp }}" >> "$GITHUB_PATH"
-
-          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATE_VERSION }}"
-          if [[ ! -f "$TEMPLATE_DIR/linux_release.x86_64" ]]; then
-            TEMPLATE_ARCHIVE="${{ runner.temp }}/godot-templates.tpz"
-            TEMPLATE_EXTRACT="${{ runner.temp }}/godot-templates"
-            rm -rf "$TEMPLATE_EXTRACT"
-            mkdir -p "$TEMPLATE_EXTRACT" "$TEMPLATE_DIR"
-            curl --fail --location --retry 3 \
-              --output "$TEMPLATE_ARCHIVE" \
-              "https://github.com/godotengine/godot/releases/download/${{ env.GODOT_VERSION }}/Godot_v${{ env.GODOT_VERSION }}_mono_export_templates.tpz"
-            unzip -q "$TEMPLATE_ARCHIVE" -d "$TEMPLATE_EXTRACT"
-            cp -a "$TEMPLATE_EXTRACT/templates/." "$TEMPLATE_DIR/"
-          fi
-
-      - name: Build project
-        timeout-minutes: 6
-        shell: bash
-        run: |
-          set -euo pipefail
-          dotnet restore "${{ env.PROJECT_FILE }}"
-          dotnet build "${{ env.PROJECT_FILE }}" --configuration Release --no-restore
-
-      - name: Export Linux world server
-        timeout-minutes: 8
-        shell: bash
-        run: |
-          set -euo pipefail
-          EXPORT_DIR="${{ github.workspace }}/dist/world-server"
-          rm -rf "$EXPORT_DIR"
-          mkdir -p "$EXPORT_DIR"
-          cd "${{ env.PROJECT_DIR }}"
-          godot --headless --export-release \
-            "${{ env.EXPORT_PRESET }}" \
-            "$EXPORT_DIR/BrickVerseServer.x86_64"
-
-      - name: Validate server export
-        shell: bash
-        run: |
-          set -euo pipefail
-          EXPORT_DIR="${{ github.workspace }}/dist/world-server"
-          SERVER_BINARY="$EXPORT_DIR/BrickVerseServer.x86_64"
-          if [[ ! -f "$SERVER_BINARY" ]]; then
-            echo "::error::Godot server executable is missing: $SERVER_BINARY"
-            exit 1
-          fi
-          chmod +x "$SERVER_BINARY"
-          PACK_FILE="$EXPORT_DIR/BrickVerseServer.pck"
-          if [[ ! -s "$PACK_FILE" ]]; then
-            echo "::error::Godot resource pack is missing or empty: $PACK_FILE"
-            find "$EXPORT_DIR" -maxdepth 3 -type f -print | sort
-            exit 1
-          fi
-          # Godot 4.7 may store managed assemblies in the PCK instead of the
-          # legacy data_* directory, so validate the portable export payload.
-          LUAU_VM="$(find "$EXPORT_DIR" -type f -name 'Luau.VM.so' -print -quit)"
-          if [[ -z "$LUAU_VM" ]]; then
-            echo "::error::Luau.VM.so is missing from the server export."
-            exit 1
-          fi
+          godot-version: ${{ env.GODOT_VERSION }}
+          godot-template-version: ${{ env.GODOT_TEMPLATE_VERSION }}
+          project-directory: ${{ env.PROJECT_DIR }}
+          project-file: ${{ env.PROJECT_FILE }}
+          export-preset: ${{ env.EXPORT_PRESET }}
 
       - name: Stage server export
         uses: actions/upload-artifact@v4
@@ -174,10 +81,9 @@ jobs:
           retention-days: 1
           compression-level: 0
 
-  publish-image:
+  build-and-publish:
     if: inputs.publish && (github.ref_name == 'main' || github.ref_name == 'beta')
-    needs: build-export
-    name: Publish Linux world server image
+    name: Build and publish Linux world server image
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: release
@@ -186,17 +92,42 @@ jobs:
       packages: write
 
     steps:
-      - name: Download server export
-        uses: actions/download-artifact@v4
+      - name: Checkout BrickVerse
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Build and validate server export
+        uses: ./.github/actions/world-server-export
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+          godot-version: ${{ env.GODOT_VERSION }}
+          godot-template-version: ${{ env.GODOT_TEMPLATE_VERSION }}
+          project-directory: ${{ env.PROJECT_DIR }}
+          project-file: ${{ env.PROJECT_FILE }}
+          export-preset: ${{ env.EXPORT_PRESET }}
+
+      - name: Stage server export
+        uses: actions/upload-artifact@v4
         with:
           name: world-server-export-${{ github.run_attempt }}
-          path: dist/world-server
+          path: dist/world-server/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
 
-      - name: Download world-server Dockerfile
-        uses: actions/download-artifact@v4
+      - name: Stage world-server Dockerfile
+        uses: actions/upload-artifact@v4
         with:
           name: world-server-dockerfile-${{ github.run_attempt }}
-          path: docker/world-server
+          path: docker/world-server/Dockerfile
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
 
       - name: Login to container registry
         uses: docker/login-action@v3

@@ -18,6 +18,7 @@ on:
       - "global.json"
       - ".github/workflows/build-client.yml"
       - ".github/workflows/build-world-server.yml"
+      - ".github/actions/world-server-export/action.yml"
       - ".github/scripts/export-windows.ps1"
       - ".github/scripts/network-revision.sh"
       - ".github/scripts/hash-client-assembly.sh"
@@ -419,7 +420,7 @@ jobs:
 
     steps:
       - name: Download client export
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: client-${{ matrix.platform }}-${{ github.run_attempt }}
           path: dist
@@ -508,7 +509,7 @@ jobs:
 
     steps:
       - name: Download client export
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: client-${{ matrix.platform }}-${{ github.run_attempt }}
           path: dist
@@ -648,7 +649,7 @@ jobs:
 
     steps:
       - name: Download Windows client export
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: client-windows-${{ github.run_attempt }}
           path: dist
