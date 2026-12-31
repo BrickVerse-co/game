@@ -72,6 +72,10 @@ New-Item -ItemType Directory -Path $ExportDirectory -Force | Out-Null
 
 $exportPath = Join-Path $ExportDirectory $ExportFile
 
+# The Windows console wrapper can wait for the Roslyn compiler server spawned
+# by Godot's export-time .NET build. Compile in-process to avoid that child.
+$env:UseSharedCompilation = "false"
+
 & $godot.FullName --headless --path $ProjectDirectory --export-release $ExportPreset $exportPath
 if ($LASTEXITCODE -ne 0) {
 	throw "Godot export failed with exit code $LASTEXITCODE."
