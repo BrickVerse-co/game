@@ -2,6 +2,12 @@ name: Build Client
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Build and verify only by default; publish only from main or beta.
+        required: false
+        default: false
+        type: boolean
   push:
     branches:
       - main
@@ -11,16 +17,18 @@ on:
       - "BrickVerse.SourceGen/**"
       - "global.json"
       - ".github/workflows/build-client.yml"
+      - ".github/workflows/build-world-server.yml"
       - ".github/scripts/export-windows.ps1"
       - ".github/scripts/network-revision.sh"
       - ".github/scripts/hash-client-assembly.sh"
+      - "docker/world-server/**"
 
 permissions:
   contents: read
 
 concurrency:
   group: build-client-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   GODOT_VERSION: 4.7-stable
@@ -37,21 +45,18 @@ jobs:
     name: Build world server image
     uses: ./.github/workflows/build-world-server.yml
     with:
-      release_branch: ${{ github.ref_name }}
+      publish: ${{ github.event_name != 'workflow_dispatch' || (inputs.publish && (github.ref_name == 'main' || github.ref_name == 'beta')) }}
     permissions:
       contents: read
       packages: write
-    secrets: inherit
 
+  # Stage client exports while the world-server image builds.
   build-client:
-    needs: build-world-server
     name: Build Client (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
-    environment: release
     permissions:
       contents: read
-      id-token: write
     strategy:
       fail-fast: true
       matrix:
@@ -84,10 +89,6 @@ jobs:
           lfs: true
           fetch-depth: 1
           submodules: recursive
-
-      - name: Stamp network compatibility revision
-        shell: bash
-        run: bash .github/scripts/network-revision.sh
 
       - name: Verify Git LFS assets
         shell: bash
@@ -143,20 +144,6 @@ jobs:
           key: godot-imports-windows-v2-${{ env.GODOT_VERSION }}-${{ hashFiles('BrickVerse/project.godot', 'BrickVerse/export_presets.cfg', 'BrickVerse/**/*.import', 'BrickVerse/assets/**/*') }}
           restore-keys: godot-imports-windows-v2-${{ env.GODOT_VERSION }}-
 
-      - name: Stamp client build metadata
-        shell: pwsh
-        run: |
-          $projectSettings = "${{ github.workspace }}\${{ env.PROJECT_DIR }}\project.godot"
-          $channel = "${{ env.RELEASE_CHANNEL }}"
-          $version = "$channel-${{ github.run_number }}"
-          $commit = "${{ github.sha }}"
-          $content = Get-Content -LiteralPath $projectSettings -Raw
-          $content = $content -replace '(?m)^build/channel="[^"]*"$', "build/channel=`"$channel`""
-          $content = $content -replace '(?m)^build/version="[^"]*"$', "build/version=`"$version`""
-          $content = $content -replace '(?m)^build/commit="[^"]*"$', "build/commit=`"$commit`""
-          Set-Content -LiteralPath $projectSettings -Value $content -Encoding utf8NoBOM
-          Write-Host "Stamped BrickVerse client $version ($channel) commit $commit"
-
       - name: Restore Godot cache
         if: matrix.platform != 'windows'
         uses: actions/cache@v4
@@ -173,6 +160,24 @@ jobs:
           path: ${{ github.workspace }}/${{ env.PROJECT_DIR }}/.godot/imported
           key: godot-imports-${{ runner.os }}-v3-${{ env.GODOT_VERSION }}-${{ hashFiles('BrickVerse/project.godot', 'BrickVerse/export_presets.cfg', 'BrickVerse/**/*.import', 'BrickVerse/assets/**/*') }}
           restore-keys: godot-imports-${{ runner.os }}-v3-${{ env.GODOT_VERSION }}-
+
+      - name: Stamp network compatibility revision
+        shell: bash
+        run: bash .github/scripts/network-revision.sh
+
+      - name: Stamp client build metadata
+        shell: pwsh
+        run: |
+          $projectSettings = "${{ github.workspace }}\${{ env.PROJECT_DIR }}\project.godot"
+          $channel = "${{ env.RELEASE_CHANNEL }}"
+          $version = "$channel-${{ github.run_number }}"
+          $commit = "${{ github.sha }}"
+          $content = Get-Content -LiteralPath $projectSettings -Raw
+          $content = $content -replace '(?m)^build/channel="[^"]*"$', "build/channel=`"$channel`""
+          $content = $content -replace '(?m)^build/version="[^"]*"$', "build/version=`"$version`""
+          $content = $content -replace '(?m)^build/commit="[^"]*"$', "build/commit=`"$commit`""
+          Set-Content -LiteralPath $projectSettings -Value $content -Encoding utf8NoBOM
+          Write-Host "Stamped BrickVerse client $version ($channel) commit $commit"
 
       - name: Install Godot .NET
         if: matrix.platform != 'windows'
@@ -289,113 +294,6 @@ jobs:
             -ExportPreset "${{ matrix.export_preset }}" `
             -ExportFile "${{ matrix.export_file }}"
 
-
-      - name: Azure login
-        if: matrix.platform == 'windows'
-        uses: azure/login@v3
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-
-      - name: Sign Windows client
-        if: matrix.platform == 'windows'
-        uses: azure/artifact-signing-action@v2
-        with:
-          endpoint: ${{ secrets.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
-          signing-account-name: ${{ secrets.AZURE_ARTIFACT_SIGNING_ACCOUNT_NAME }}
-          certificate-profile-name: ${{ secrets.AZURE_ARTIFACT_SIGNING_PROFILE_NAME }}
-          files: ${{ github.workspace }}\dist\windows\BrickVerse.exe
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
-          description: BrickVerse Client
-          description-url: https://brickverse.gg
-
-      - name: Verify Windows client signature
-        if: matrix.platform == 'windows'
-        shell: pwsh
-        run: |
-          $file = "${{ github.workspace }}\dist\windows\BrickVerse.exe"
-          if (-not (Test-Path -LiteralPath $file)) {
-            throw "Signed client executable was not found: $file"
-          }
-
-          $signature = Get-AuthenticodeSignature -FilePath $file
-          Write-Host "File: $file"
-          Write-Host "Status: $($signature.Status)"
-          Write-Host "Signer: $($signature.SignerCertificate.Subject)"
-
-          if ($signature.Status -ne "Valid") {
-            throw "Windows client signature is invalid: $($signature.Status)"
-          }
-
-      - name: Package signed Windows client
-        if: matrix.platform == 'windows'
-        id: release
-        shell: pwsh
-        run: |
-          $exportDirectory = "${{ github.workspace }}\dist\windows"
-          $packagePath = "${{ github.workspace }}\dist\BrickVerse-Windows.zip"
-          if (Test-Path -LiteralPath $packagePath) { Remove-Item -LiteralPath $packagePath -Force }
-          Push-Location $exportDirectory
-          try {
-            tar.exe -a -c -f $packagePath *
-            if ($LASTEXITCODE -ne 0) { throw "Packaging failed with exit code $LASTEXITCODE." }
-          }
-          finally {
-            Pop-Location
-          }
-
-          $packageSha = (Get-FileHash -LiteralPath $packagePath -Algorithm SHA256).Hash.ToLowerInvariant()
-          $executableSha = (Get-FileHash -LiteralPath "$exportDirectory\BrickVerse.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
-          $managedFiles = @(Get-ChildItem -LiteralPath $exportDirectory -Recurse -File -Filter 'BrickVerse.dll')
-          if ($managedFiles.Count -ne 1) { throw "Expected exactly one exported BrickVerse.dll" }
-          $managedSha = (Get-FileHash -LiteralPath $managedFiles[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-
-          $version = "${{ env.RELEASE_CHANNEL }}-${{ github.run_number }}"
-          $blobPath = "binaries/${{ env.APP }}/windows/${{ env.RELEASE_CHANNEL }}/$version/BrickVerse-Windows.zip"
-          $fileUrl = "https://${{ secrets.AZURE_STORAGE_ACCOUNT }}.blob.core.windows.net/${{ secrets.AZURE_STORAGE_CONTAINER }}/$blobPath"
-          "package_sha=$packageSha" >> $env:GITHUB_OUTPUT
-          "executable_sha=$executableSha" >> $env:GITHUB_OUTPUT
-          "managed_sha=$managedSha" >> $env:GITHUB_OUTPUT
-          "version=$version" >> $env:GITHUB_OUTPUT
-          "blob_path=$blobPath" >> $env:GITHUB_OUTPUT
-          "file_url=$fileUrl" >> $env:GITHUB_OUTPUT
-
-      - name: Upload to Azure Blob
-        if: matrix.platform == 'windows'
-        shell: pwsh
-        run: |
-          az storage blob upload `
-            --account-name "${{ secrets.AZURE_STORAGE_ACCOUNT }}" `
-            --account-key "${{ secrets.AZURE_STORAGE_KEY }}" `
-            --container-name "${{ secrets.AZURE_STORAGE_CONTAINER }}" `
-            --name "${{ steps.release.outputs.blob_path }}" `
-            --file "${{ github.workspace }}\dist\BrickVerse-Windows.zip" `
-            --content-type "application/zip" `
-            --metadata "executable_sha256=${{ steps.release.outputs.executable_sha }}" "managed_sha256=${{ steps.release.outputs.managed_sha }}" "network_revision=$env:NETWORK_REVISION" `
-            --overwrite false
-          if ($LASTEXITCODE -ne 0) { throw "Azure upload failed with exit code $LASTEXITCODE." }
-
-      - name: Notify Discord
-        if: success() && matrix.platform == 'windows'
-        shell: pwsh
-        run: |
-          $version = "${{ steps.release.outputs.version }}"
-          $branch = "${{ env.RELEASE_CHANNEL }}"
-          $build = "${{ github.run_number }}"
-          $download = "${{ steps.release.outputs.file_url }}"
-          $description = "**Version:** ``$version``" + "`n" +
-            "**Branch:** ``$branch``" + "`n" +
-            "**Build:** ``$build``" + "`n" +
-            "**Download:** $download"
-          @{ embeds = @(@{ title = "windows ${{ env.BUILD_DISPLAY_NAME }} Released"; description = $description; color = 5814783 }) } |
-            ConvertTo-Json -Depth 5 | Set-Content -LiteralPath discord.json -Encoding utf8NoBOM
-          curl.exe --fail-with-body --request POST "${{ secrets.DISCORD_WEBHOOK_RELEASES }}" `
-            --header "Content-Type: application/json" --data-binary "@discord.json"
-          if ($LASTEXITCODE -ne 0) { throw "Discord notification failed with exit code $LASTEXITCODE." }
-
       - name: Package
         if: matrix.platform != 'windows'
         shell: bash
@@ -444,50 +342,269 @@ jobs:
           echo "executable_sha=$EXECUTABLE_SHA" >> "$GITHUB_OUTPUT"
           echo "managed_sha=$MANAGED_SHA" >> "$GITHUB_OUTPUT"
 
-      - name: Prepare release metadata
+      - name: Save Windows release metadata
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $exportDirectory = "${{ github.workspace }}\dist\windows"
+          $metadataDirectory = "${{ github.workspace }}\dist\metadata"
+          New-Item -ItemType Directory -Path $metadataDirectory -Force | Out-Null
+          $executableSha = (Get-FileHash -LiteralPath "$exportDirectory\BrickVerse.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $packSha = (Get-FileHash -LiteralPath "$exportDirectory\BrickVerse.pck" -Algorithm SHA256).Hash.ToLowerInvariant()
+          @(
+            "network_revision=$env:NETWORK_REVISION"
+            "unsigned_executable_sha256=$executableSha"
+            "pack_sha256=$packSha"
+          ) | Set-Content -LiteralPath "$metadataDirectory\release.env" -Encoding utf8NoBOM
+
+      - name: Save release metadata
         if: matrix.platform != 'windows'
-        id: metadata
         shell: bash
         run: |
           set -euo pipefail
 
-          VERSION="${{ env.RELEASE_CHANNEL }}-${{ github.run_number }}"
-          BLOB_PATH="binaries/${{ env.APP }}/${{ matrix.platform }}/${{ env.RELEASE_CHANNEL }}/$VERSION/${{ matrix.package_name }}"
-          FILE_URL="https://${{ secrets.AZURE_STORAGE_ACCOUNT }}.blob.core.windows.net/${{ secrets.AZURE_STORAGE_CONTAINER }}/$BLOB_PATH"
+          mkdir -p "${{ github.workspace }}/dist/metadata"
+          {
+            printf 'network_revision=%s\n' "$NETWORK_REVISION"
+            printf 'package_sha=%s\n' "${{ steps.hash.outputs.package_sha }}"
+            printf 'executable_sha=%s\n' "${{ steps.hash.outputs.executable_sha }}"
+            printf 'managed_sha=%s\n' "${{ steps.hash.outputs.managed_sha }}"
+          } > "${{ github.workspace }}/dist/metadata/release.env"
 
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "blob_path=$BLOB_PATH" >> "$GITHUB_OUTPUT"
-          echo "file_url=$FILE_URL" >> "$GITHUB_OUTPUT"
+      - name: Stage Windows client export
+        if: matrix.platform == 'windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-${{ matrix.platform }}-${{ github.run_attempt }}
+          path: |
+            dist/windows
+            dist/metadata/release.env
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
 
-      - name: Upload to Azure Blob
+      - name: Stage packaged client export
         if: matrix.platform != 'windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-${{ matrix.platform }}-${{ github.run_attempt }}
+          path: |
+            dist/${{ matrix.package_name }}
+            dist/metadata/release.env
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  verify-client-artifacts:
+    if: github.event_name == 'workflow_dispatch' && (inputs.publish == false || (github.ref_name != 'main' && github.ref_name != 'beta'))
+    needs: build-client
+    name: Verify Staged Client (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            runner: windows-2022
+            package_name: "BrickVerse-Windows.zip"
+          - platform: linux
+            runner: ubuntu-latest
+            package_name: "BrickVerse-Linux.zip"
+          - platform: macos
+            runner: ubuntu-latest
+            package_name: "BrickVerse-macOS.zip"
+
+    steps:
+      - name: Download client export
+        uses: actions/download-artifact@v4
+        with:
+          name: client-${{ matrix.platform }}-${{ github.run_attempt }}
+          path: dist
+
+      - name: Verify Windows export
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $metadata = Get-Content -LiteralPath "${{ github.workspace }}\dist\metadata\release.env" |
+            ConvertFrom-StringData
+          $exportDirectory = "${{ github.workspace }}\dist\windows"
+          $executablePath = "$exportDirectory\BrickVerse.exe"
+          $packPath = "$exportDirectory\BrickVerse.pck"
+
+          if ($metadata.network_revision -notmatch '^[0-9a-f]{64}$' -or
+              $metadata.unsigned_executable_sha256 -notmatch '^[0-9a-f]{64}$' -or
+              $metadata.pack_sha256 -notmatch '^[0-9a-f]{64}$') {
+            throw "Staged Windows release metadata has an invalid format."
+          }
+
+          if (-not (Test-Path -LiteralPath $executablePath -PathType Leaf)) {
+            throw "Staged Windows executable is missing: $executablePath"
+          }
+          if (-not (Test-Path -LiteralPath $packPath -PathType Leaf)) {
+            throw "Staged Windows resource pack is missing: $packPath"
+          }
+
+          $executableSha = (Get-FileHash -LiteralPath $executablePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $packSha = (Get-FileHash -LiteralPath $packPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($executableSha -ne $metadata.unsigned_executable_sha256) {
+            throw "Staged Windows executable checksum does not match the exported executable."
+          }
+          if ($packSha -ne $metadata.pack_sha256) {
+            throw "Staged Windows resource pack checksum does not match the exported pack."
+          }
+
+      - name: Verify packaged client
+        if: matrix.platform != 'windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          metadata_path="${{ github.workspace }}/dist/metadata/release.env"
+          if [[ ! -f "$metadata_path" ]]; then
+            echo "::error::Release metadata file is missing."
+            exit 1
+          fi
+
+          package_sha="$(awk -F= '$1 == "package_sha" { count++; value = substr($0, index($0, "=") + 1) } END { if (count != 1) exit 1; print value }' "$metadata_path")" || {
+            echo "::error::Release metadata must contain exactly one package_sha value."
+            exit 1
+          }
+          if [[ ! "$package_sha" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Release package checksum has an invalid format."
+            exit 1
+          fi
+
+          package_path="${{ github.workspace }}/dist/${{ matrix.package_name }}"
+          actual_package_sha="$(sha256sum "$package_path" | awk '{print $1}')"
+          if [[ "$actual_package_sha" != "$package_sha" ]]; then
+            echo "::error::Downloaded package checksum does not match the staged package."
+            exit 1
+          fi
+
+  # Publish only after all client exports and the verified server image finish.
+  publish-client:
+    if: github.event_name != 'workflow_dispatch' || (inputs.publish && (github.ref_name == 'main' || github.ref_name == 'beta'))
+    needs:
+      - build-world-server
+      - build-client
+    name: Publish Client (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            runner: ubuntu-latest
+            package_name: "BrickVerse-Linux.zip"
+          - platform: macos
+            runner: ubuntu-latest
+            package_name: "BrickVerse-macOS.zip"
+
+    steps:
+      - name: Download client export
+        uses: actions/download-artifact@v4
+        with:
+          name: client-${{ matrix.platform }}-${{ github.run_attempt }}
+          path: dist
+
+      - name: Verify package and prepare release metadata
+        id: publish-metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          metadata_path="${{ github.workspace }}/dist/metadata/release.env"
+          if [[ ! -f "$metadata_path" ]]; then
+            echo "::error::Release metadata file is missing."
+            exit 1
+          fi
+
+          package_sha="$(awk -F= '$1 == "package_sha" { count++; value = substr($0, index($0, "=") + 1) } END { if (count != 1) exit 1; print value }' "$metadata_path")" || {
+            echo "::error::Release metadata must contain exactly one package_sha value."
+            exit 1
+          }
+          if [[ ! "$package_sha" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Release package checksum has an invalid format."
+            exit 1
+          fi
+
+          package_path="${{ github.workspace }}/dist/${{ matrix.package_name }}"
+          actual_package_sha="$(sha256sum "$package_path" | awk '{print $1}')"
+          if [[ "$actual_package_sha" != "$package_sha" ]]; then
+            echo "::error::Downloaded package checksum does not match the staged package."
+            exit 1
+          fi
+
+          version="${{ env.RELEASE_CHANNEL }}-${{ github.run_number }}"
+          blob_path="binaries/${{ env.APP }}/${{ matrix.platform }}/${{ env.RELEASE_CHANNEL }}/$version/${{ matrix.package_name }}"
+          {
+            echo "version=$version"
+            echo "blob_path=$blob_path"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload client to Azure Blob
         uses: azure/CLI@v2
+        env:
+          AZURE_STORAGE_ACCOUNT: ${{ secrets.AZURE_STORAGE_ACCOUNT }}
+          AZURE_STORAGE_KEY: ${{ secrets.AZURE_STORAGE_KEY }}
+          AZURE_STORAGE_CONTAINER: ${{ secrets.AZURE_STORAGE_CONTAINER }}
         with:
           inlineScript: |
             set -euo pipefail
+            metadata_path="${{ github.workspace }}/dist/metadata/release.env"
+            if [[ ! -f "$metadata_path" ]]; then
+              echo "::error::Release metadata file is missing."
+              exit 1
+            fi
+
+            read_metadata() {
+              local key="$1"
+              awk -F= -v key="$key" '$1 == key { count++; value = substr($0, index($0, "=") + 1) } END { if (count != 1) exit 1; print value }' "$metadata_path"
+            }
+
+            package_sha="$(read_metadata package_sha)" || { echo "::error::Invalid package checksum metadata."; exit 1; }
+            executable_sha="$(read_metadata executable_sha)" || { echo "::error::Invalid executable checksum metadata."; exit 1; }
+            managed_sha="$(read_metadata managed_sha)" || { echo "::error::Invalid managed assembly checksum metadata."; exit 1; }
+            network_revision="$(read_metadata network_revision)" || { echo "::error::Invalid network revision metadata."; exit 1; }
+            for value in "$package_sha" "$executable_sha" "$managed_sha" "$network_revision"; do
+              if [[ ! "$value" =~ ^[0-9a-f]{64}$ ]]; then
+                echo "::error::Release metadata contains a value with an invalid format."
+                exit 1
+              fi
+            done
 
             az storage blob upload \
-              --account-name "${{ secrets.AZURE_STORAGE_ACCOUNT }}" \
-              --account-key "${{ secrets.AZURE_STORAGE_KEY }}" \
-              --container-name "${{ secrets.AZURE_STORAGE_CONTAINER }}" \
-              --name "${{ steps.metadata.outputs.blob_path }}" \
+              --account-name "$AZURE_STORAGE_ACCOUNT" \
+              --account-key "$AZURE_STORAGE_KEY" \
+              --container-name "$AZURE_STORAGE_CONTAINER" \
+              --name "${{ steps.publish-metadata.outputs.blob_path }}" \
               --file "${{ github.workspace }}/dist/${{ matrix.package_name }}" \
               --content-type "application/zip" \
-              --metadata "executable_sha256=${{ steps.hash.outputs.executable_sha }}" "managed_sha256=${{ steps.hash.outputs.managed_sha }}" "network_revision=${{ env.NETWORK_REVISION }}" \
+              --metadata "executable_sha256=$executable_sha" "managed_sha256=$managed_sha" "network_revision=$network_revision" \
               --overwrite false
 
       - name: Notify Discord
-        if: success() && matrix.platform != 'windows'
+        if: success()
         shell: bash
+        env:
+          AZURE_STORAGE_ACCOUNT: ${{ secrets.AZURE_STORAGE_ACCOUNT }}
+          AZURE_STORAGE_CONTAINER: ${{ secrets.AZURE_STORAGE_CONTAINER }}
+          DISCORD_WEBHOOK_RELEASES: ${{ secrets.DISCORD_WEBHOOK_RELEASES }}
         run: |
           set -euo pipefail
+          download_url="https://${AZURE_STORAGE_ACCOUNT}.blob.core.windows.net/${AZURE_STORAGE_CONTAINER}/${{ steps.publish-metadata.outputs.blob_path }}"
 
           jq -n \
             --arg title "${{ matrix.platform }} ${{ env.BUILD_DISPLAY_NAME }} Released" \
-            --arg version "${{ steps.metadata.outputs.version }}" \
+            --arg version "${{ steps.publish-metadata.outputs.version }}" \
             --arg branch "${{ env.RELEASE_CHANNEL }}" \
             --arg build "${{ github.run_number }}" \
-            --arg download "${{ steps.metadata.outputs.file_url }}" \
+            --arg download "$download_url" \
             '{
               embeds: [{
                 title: $title,
@@ -497,6 +614,169 @@ jobs:
             }' > discord.json
 
           curl --fail-with-body -X POST \
-            "${{ secrets.DISCORD_WEBHOOK_RELEASES }}" \
+            "$DISCORD_WEBHOOK_RELEASES" \
             -H "Content-Type: application/json" \
             --data-binary @discord.json
+
+  publish-windows-client:
+    if: github.event_name != 'workflow_dispatch' || (inputs.publish && (github.ref_name == 'main' || github.ref_name == 'beta'))
+    needs:
+      - build-world-server
+      - build-client
+    name: Publish Client (windows)
+    runs-on: windows-2022
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Download Windows client export
+        uses: actions/download-artifact@v4
+        with:
+          name: client-windows-${{ github.run_attempt }}
+          path: dist
+
+      - name: Verify staged Windows export
+        shell: pwsh
+        run: |
+          $metadata = Get-Content -LiteralPath "${{ github.workspace }}\dist\metadata\release.env" |
+            ConvertFrom-StringData
+          $exportDirectory = "${{ github.workspace }}\dist\windows"
+          $executablePath = "$exportDirectory\BrickVerse.exe"
+          $packPath = "$exportDirectory\BrickVerse.pck"
+
+          if ($metadata.network_revision -notmatch '^[0-9a-f]{64}$' -or
+              $metadata.unsigned_executable_sha256 -notmatch '^[0-9a-f]{64}$' -or
+              $metadata.pack_sha256 -notmatch '^[0-9a-f]{64}$') {
+            throw "Staged Windows release metadata has an invalid format."
+          }
+
+          if (-not (Test-Path -LiteralPath $executablePath -PathType Leaf)) {
+            throw "Staged Windows executable is missing: $executablePath"
+          }
+          if (-not (Test-Path -LiteralPath $packPath -PathType Leaf)) {
+            throw "Staged Windows resource pack is missing: $packPath"
+          }
+
+          $executableSha = (Get-FileHash -LiteralPath $executablePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $packSha = (Get-FileHash -LiteralPath $packPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($executableSha -ne $metadata.unsigned_executable_sha256) {
+            throw "Staged Windows executable checksum does not match the exported executable."
+          }
+          if ($packSha -ne $metadata.pack_sha256) {
+            throw "Staged Windows resource pack checksum does not match the exported pack."
+          }
+
+      - name: Azure login
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign Windows client
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ secrets.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_ARTIFACT_SIGNING_ACCOUNT_NAME }}
+          certificate-profile-name: ${{ secrets.AZURE_ARTIFACT_SIGNING_PROFILE_NAME }}
+          files: ${{ github.workspace }}\dist\windows\BrickVerse.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: BrickVerse Client
+          description-url: https://brickverse.gg
+
+      - name: Verify Windows client signature
+        shell: pwsh
+        run: |
+          $file = "${{ github.workspace }}\dist\windows\BrickVerse.exe"
+          if (-not (Test-Path -LiteralPath $file)) {
+            throw "Signed client executable was not found: $file"
+          }
+
+          $signature = Get-AuthenticodeSignature -FilePath $file
+          Write-Host "File: $file"
+          Write-Host "Status: $($signature.Status)"
+          Write-Host "Signer: $($signature.SignerCertificate.Subject)"
+
+          if ($signature.Status -ne "Valid") {
+            throw "Windows client signature is invalid: $($signature.Status)"
+          }
+
+      - name: Package signed Windows client
+        id: release
+        shell: pwsh
+        run: |
+          $exportDirectory = "${{ github.workspace }}\dist\windows"
+          $packagePath = "${{ github.workspace }}\dist\BrickVerse-Windows.zip"
+          if (Test-Path -LiteralPath $packagePath) { Remove-Item -LiteralPath $packagePath -Force }
+          Push-Location $exportDirectory
+          try {
+            tar.exe -a -c -f $packagePath *
+            if ($LASTEXITCODE -ne 0) { throw "Packaging failed with exit code $LASTEXITCODE." }
+          }
+          finally {
+            Pop-Location
+          }
+
+          $executableSha = (Get-FileHash -LiteralPath "$exportDirectory\BrickVerse.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $managedFiles = @(Get-ChildItem -LiteralPath $exportDirectory -Recurse -File -Filter 'BrickVerse.dll')
+          if ($managedFiles.Count -ne 1) { throw "Expected exactly one exported BrickVerse.dll" }
+          $managedSha = (Get-FileHash -LiteralPath $managedFiles[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          $version = "${{ env.RELEASE_CHANNEL }}-${{ github.run_number }}"
+          $blobPath = "binaries/${{ env.APP }}/windows/${{ env.RELEASE_CHANNEL }}/$version/BrickVerse-Windows.zip"
+          "executable_sha=$executableSha" >> $env:GITHUB_OUTPUT
+          "managed_sha=$managedSha" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "blob_path=$blobPath" >> $env:GITHUB_OUTPUT
+
+      - name: Upload Windows client to Azure Blob
+        shell: pwsh
+        env:
+          AZURE_STORAGE_ACCOUNT: ${{ secrets.AZURE_STORAGE_ACCOUNT }}
+          AZURE_STORAGE_KEY: ${{ secrets.AZURE_STORAGE_KEY }}
+          AZURE_STORAGE_CONTAINER: ${{ secrets.AZURE_STORAGE_CONTAINER }}
+        run: |
+          $metadata = Get-Content -LiteralPath "${{ github.workspace }}\dist\metadata\release.env" |
+            ConvertFrom-StringData
+          if ($metadata.network_revision -notmatch '^[0-9a-f]{64}$') {
+            throw "Staged Windows network revision has an invalid format."
+          }
+
+          az storage blob upload `
+            --account-name "$env:AZURE_STORAGE_ACCOUNT" `
+            --account-key "$env:AZURE_STORAGE_KEY" `
+            --container-name "$env:AZURE_STORAGE_CONTAINER" `
+            --name "${{ steps.release.outputs.blob_path }}" `
+            --file "${{ github.workspace }}\dist\BrickVerse-Windows.zip" `
+            --content-type "application/zip" `
+            --metadata "executable_sha256=${{ steps.release.outputs.executable_sha }}" "managed_sha256=${{ steps.release.outputs.managed_sha }}" "network_revision=$($metadata.network_revision)" `
+            --overwrite false
+          if ($LASTEXITCODE -ne 0) { throw "Azure upload failed with exit code $LASTEXITCODE." }
+
+      - name: Notify Discord
+        if: success()
+        shell: pwsh
+        env:
+          AZURE_STORAGE_ACCOUNT: ${{ secrets.AZURE_STORAGE_ACCOUNT }}
+          AZURE_STORAGE_CONTAINER: ${{ secrets.AZURE_STORAGE_CONTAINER }}
+          DISCORD_WEBHOOK_RELEASES: ${{ secrets.DISCORD_WEBHOOK_RELEASES }}
+        run: |
+          $version = "${{ steps.release.outputs.version }}"
+          $branch = "${{ env.RELEASE_CHANNEL }}"
+          $build = "${{ github.run_number }}"
+          $blobPath = "${{ steps.release.outputs.blob_path }}"
+          $download = "https://$($env:AZURE_STORAGE_ACCOUNT).blob.core.windows.net/$($env:AZURE_STORAGE_CONTAINER)/$blobPath"
+          $description = "**Version:** ``$version``" + "`n" +
+            "**Branch:** ``$branch``" + "`n" +
+            "**Build:** ``$build``" + "`n" +
+            "**Download:** $download"
+          @{ embeds = @(@{ title = "windows ${{ env.BUILD_DISPLAY_NAME }} Released"; description = $description; color = 5814783 }) } |
+            ConvertTo-Json -Depth 5 | Set-Content -LiteralPath discord.json -Encoding utf8NoBOM
+          curl.exe --fail-with-body --request POST "$env:DISCORD_WEBHOOK_RELEASES" `
+            --header "Content-Type: application/json" --data-binary "@discord.json"
+          if ($LASTEXITCODE -ne 0) { throw "Discord notification failed with exit code $LASTEXITCODE." }

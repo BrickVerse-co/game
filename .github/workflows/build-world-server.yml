@@ -2,20 +2,26 @@ name: Build World Server Image
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Export only by default; publish only from main or beta.
+        required: false
+        default: false
+        type: boolean
   workflow_call:
     inputs:
-      release_branch:
-        description: Branch whose server image should be published
-        required: true
-        type: string
+      publish:
+        description: Export only by default; publish only from main or beta.
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
-  group: build-world-server-${{ inputs.release_branch || github.ref_name }}
-  cancel-in-progress: true
+  group: build-world-server-${{ github.ref_name }}
+  cancel-in-progress: false
 
 env:
   GODOT_VERSION: 4.7-stable
@@ -26,17 +32,15 @@ env:
   EXPORT_PRESET: Server Linux
   REGISTRY: ghcr.io
   IMAGE_NAME: ghcr.io/brickverse-co/world-server
-  RELEASE_BRANCH: ${{ inputs.release_branch || github.ref_name }}
+  RELEASE_BRANCH: ${{ github.ref_name }}
 
 jobs:
-  build-and-push:
-    name: Export and publish Linux world server
+  build-export:
+    name: Export Linux world server
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: release
     permissions:
       contents: read
-      packages: write
 
     steps:
       - name: Checkout BrickVerse
@@ -46,10 +50,6 @@ jobs:
           lfs: true
           fetch-depth: 1
           submodules: recursive
-
-      - name: Stamp network compatibility revision
-        shell: bash
-        run: bash .github/scripts/network-revision.sh
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v5
@@ -65,6 +65,17 @@ jobs:
             ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATE_VERSION }}
           key: world-server-${{ runner.os }}-${{ env.GODOT_VERSION }}-${{ hashFiles('BrickVerse/**/*.csproj', 'BrickVerse.SourceGen/**/*.csproj') }}
           restore-keys: world-server-${{ runner.os }}-${{ env.GODOT_VERSION }}-
+
+      - name: Restore imported asset cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/${{ env.PROJECT_DIR }}/.godot/imported
+          key: godot-imports-${{ runner.os }}-v3-${{ env.GODOT_VERSION }}-${{ hashFiles('BrickVerse/project.godot', 'BrickVerse/export_presets.cfg', 'BrickVerse/**/*.import', 'BrickVerse/assets/**/*') }}
+          restore-keys: godot-imports-${{ runner.os }}-v3-${{ env.GODOT_VERSION }}-
+
+      - name: Stamp network compatibility revision
+        shell: bash
+        run: bash .github/scripts/network-revision.sh
 
       - name: Install Godot .NET and export templates
         shell: bash
@@ -145,12 +156,54 @@ jobs:
             exit 1
           fi
 
+      - name: Stage server export
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-server-export-${{ github.run_attempt }}
+          path: dist/world-server/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      - name: Stage world-server Dockerfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-server-dockerfile-${{ github.run_attempt }}
+          path: docker/world-server/Dockerfile
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  publish-image:
+    if: inputs.publish && (github.ref_name == 'main' || github.ref_name == 'beta')
+    needs: build-export
+    name: Publish Linux world server image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Download server export
+        uses: actions/download-artifact@v4
+        with:
+          name: world-server-export-${{ github.run_attempt }}
+          path: dist/world-server
+
+      - name: Download world-server Dockerfile
+        uses: actions/download-artifact@v4
+        with:
+          name: world-server-dockerfile-${{ github.run_attempt }}
+          path: docker/world-server
+
       - name: Login to container registry
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          password: ${{ github.token }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -196,7 +249,7 @@ jobs:
           exit 1
 
       - name: Promote verified server image
-        if: env.RELEASE_BRANCH == 'main' || env.RELEASE_BRANCH == 'beta'
+        if: inputs.publish && (env.RELEASE_BRANCH == 'main' || env.RELEASE_BRANCH == 'beta')
         shell: bash
         run: |
           set -euo pipefail
