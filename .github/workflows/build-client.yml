@@ -564,7 +564,22 @@ jobs:
 
             read_metadata() {
               local key="$1"
-              awk -F= -v key="$key" '$1 == key { count++; value = substr($0, index($0, "=") + 1) } END { if (count != 1) exit 1; print value }' "$metadata_path"
+              local line
+              local value=""
+              local count=0
+
+              while IFS= read -r line || [[ -n "$line" ]]; do
+                if [[ "$line" == "$key="* ]]; then
+                  count=$((count + 1))
+                  value="${line#*=}"
+                fi
+              done < "$metadata_path"
+
+              if [[ "$count" -ne 1 ]]; then
+                return 1
+              fi
+
+              printf '%s' "$value"
             }
 
             package_sha="$(read_metadata package_sha)" || { echo "::error::Invalid package checksum metadata."; exit 1; }
