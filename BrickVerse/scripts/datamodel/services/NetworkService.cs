@@ -1654,6 +1654,15 @@ public sealed partial class NetworkService : Instance
 		[JsonInclude]
 		public int Sequence = 0;
 
+		[JsonInclude]
+		public string AtomicGroupNetworkID = "";
+
+		[JsonInclude]
+		public int AtomicGroupMemberCount = 0;
+
+		[JsonInclude]
+		public long ResidencyGeneration = 0;
+
 		public override readonly bool Equals(object? obj)
 		{
 			return obj is NetReplicateData n && n.NetworkID == NetworkID;
@@ -1707,6 +1716,9 @@ public sealed partial class NetworkService : Instance
 
 		[JsonInclude]
 		public byte[] Value = null!;
+
+		[JsonInclude]
+		public long ResidencyGeneration = 0;
 	}
 
 	[MemoryPackable]
