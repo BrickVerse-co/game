@@ -33,16 +33,21 @@ public class BVSignal : IScriptObject
 
 	public void InvokeDirect(object?[] args)
 	{
-		for (int i = _ptCallbacks.Count - 1; i >= 0; i--)
+		BVCallback?[] callbacks = [.. _ptCallbacks];
+		for (int i = callbacks.Length - 1; i >= 0; i--)
 		{
-			BVCallback? cb = _ptCallbacks[i];
+			BVCallback? cb = callbacks[i];
 			if (cb is null || cb.Disposed)
 			{
-				_ptCallbacks.RemoveAt(i);
 				if (cb is not null)
+				{
+					_ptCallbacks.Remove(cb);
 					_ptSet.Remove(cb);
+				}
 				continue;
 			}
+			if (!_ptSet.Contains(cb))
+				continue;
 
 			try
 			{
@@ -57,16 +62,21 @@ public class BVSignal : IScriptObject
 
 	internal void InvokeOne(object? arg)
 	{
-		for (int i = _ptCallbacks.Count - 1; i >= 0; i--)
+		BVCallback?[] callbacks = [.. _ptCallbacks];
+		for (int i = callbacks.Length - 1; i >= 0; i--)
 		{
-			BVCallback? cb = _ptCallbacks[i];
+			BVCallback? cb = callbacks[i];
 			if (cb is null || cb.Disposed)
 			{
-				_ptCallbacks.RemoveAt(i);
 				if (cb is not null)
+				{
+					_ptCallbacks.Remove(cb);
 					_ptSet.Remove(cb);
+				}
 				continue;
 			}
+			if (!_ptSet.Contains(cb))
+				continue;
 
 			try
 			{
