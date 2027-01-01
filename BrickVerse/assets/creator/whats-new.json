@@ -8,7 +8,7 @@
       "title": "A redesigned studio",
       "body": "The toolbar, Explorer, and property panels have a new look.",
       "items": [
-        "Fixed play-testing to actually embed the experience within the studio.",
+        "Fixed play-testing to properly embed the experience within the studio.",
         "Updated icons and Inter typography make tools and labels easier to scan.",
         "The workspace adapts to narrower windows, with collapsible panels and dock controls to make room for the viewport.",
         "The startup screen and project browser make recent and local projects easier to find, including projects in selected folders.",
@@ -22,7 +22,7 @@
       "title": "Collaboration and diagnostics",
       "body": "Manage access and find problems without leaving Creator.",
       "items": [
-        "For published worlds, owners and co-owners can invite collaborators, change roles, and remove access from the Team Create members panel.",
+        "The refreshed Team Create members panel allows owners and co-owners of published worlds to invite collaborators, change roles, and remove access.",
         "Filter runtime messages by client or server and severity, pause the view, and copy visible messages.",
         "A separate diagnostics view collects errors and warnings, with filtering and links to traces.",
         "Pasting Luau into the console now asks you to review the code and confirm that you trust it."
@@ -54,7 +54,8 @@
       "items": [
         "Publish your world, then enable Cloudworks under General in the BrickVerse export settings.",
         "Use Cloudworks.IsMenu in client scripts to show your menu before gameplay starts.",
-        "Create or join invite-code lobbies, browse listed rooms, set ready status, and let the host lock rooms, remove members, and start matchmaking.",
+        "Create lobbies with CreateLobbyAsync or join by invite code with JoinLobbyAsync.",
+        "Browse listed rooms, set ready status, and let the host lock rooms, remove members, and start matchmaking.",
         "Guests refresh the lobby to follow the host to the assigned server; keep game rules and secrets on the server.",
         "For your own server, use the Cloudworks packet API with a trusted WebSocket or DTLS endpoint and provide your own authentication and networking protocol.",
         "Export again after changing the packaged menu."
@@ -82,7 +83,13 @@
     }
   ],
   "links": [
-    { "label": "Read the documentation", "url": "https://brickverse.gg/creator/docs" },
-    { "label": "Share feedback", "url": "https://brickverse.gg/forum" }
+    {
+      "label": "Read the documentation",
+      "url": "https://brickverse.gg/creator/docs"
+    },
+    {
+      "label": "Share feedback",
+      "url": "https://brickverse.gg/forum"
+    }
   ]
 }

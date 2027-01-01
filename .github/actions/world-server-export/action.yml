@@ -1,0 +1,133 @@
+name: Export Linux world server
+description: Build and validate the Linux world server export.
+inputs:
+  dotnet-version:
+    description: .NET SDK version used to build the server.
+    required: true
+  godot-version:
+    description: Godot release used for the export.
+    required: true
+  godot-template-version:
+    description: Godot export template version.
+    required: true
+  project-directory:
+    description: Directory containing the Godot project.
+    required: true
+  project-file:
+    description: Project file used for the .NET build.
+    required: true
+  export-preset:
+    description: Godot export preset for the server.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Set up .NET
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: ${{ inputs.dotnet-version }}
+
+    - name: Cache NuGet and Godot
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.nuget/packages
+          ${{ runner.temp }}/godot-editor
+          ~/.local/share/godot/export_templates/${{ inputs.godot-template-version }}
+        key: world-server-${{ runner.os }}-${{ inputs.godot-version }}-${{ hashFiles('BrickVerse/**/*.csproj', 'BrickVerse.SourceGen/**/*.csproj') }}
+        restore-keys: world-server-${{ runner.os }}-${{ inputs.godot-version }}-
+
+    - name: Restore imported asset cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ github.workspace }}/${{ inputs.project-directory }}/.godot/imported
+        key: godot-imports-${{ runner.os }}-v3-${{ inputs.godot-version }}-${{ hashFiles('BrickVerse/project.godot', 'BrickVerse/export_presets.cfg', 'BrickVerse/**/*.import', 'BrickVerse/assets/**/*') }}
+        restore-keys: godot-imports-${{ runner.os }}-v3-${{ inputs.godot-version }}-
+
+    - name: Stamp network compatibility revision
+      shell: bash
+      run: bash .github/scripts/network-revision.sh
+
+    - name: Install Godot .NET and export templates
+      shell: bash
+      run: |
+        set -euo pipefail
+        GODOT_DIR="${{ runner.temp }}/godot-editor"
+        GODOT_BINARY="$(find "$GODOT_DIR" -type f -name 'Godot_*_mono_linux.x86_64' -print -quit 2>/dev/null || true)"
+        if [[ -z "$GODOT_BINARY" ]]; then
+          ARCHIVE="${{ runner.temp }}/godot.zip"
+          rm -rf "$GODOT_DIR"
+          mkdir -p "$GODOT_DIR"
+          curl --fail --location --retry 3 \
+            --output "$ARCHIVE" \
+            "https://github.com/godotengine/godot/releases/download/${{ inputs.godot-version }}/Godot_v${{ inputs.godot-version }}_mono_linux_x86_64.zip"
+          unzip -q "$ARCHIVE" -d "$GODOT_DIR"
+          GODOT_BINARY="$(find "$GODOT_DIR" -type f -name 'Godot_*_mono_linux.x86_64' -print -quit)"
+        fi
+        chmod +x "$GODOT_BINARY"
+        ln -sf "$GODOT_BINARY" "${{ runner.temp }}/godot"
+        echo "${{ runner.temp }}" >> "$GITHUB_PATH"
+
+        TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/${{ inputs.godot-template-version }}"
+        if [[ ! -f "$TEMPLATE_DIR/linux_release.x86_64" ]]; then
+          TEMPLATE_ARCHIVE="${{ runner.temp }}/godot-templates.tpz"
+          TEMPLATE_EXTRACT="${{ runner.temp }}/godot-templates"
+          rm -rf "$TEMPLATE_EXTRACT"
+          mkdir -p "$TEMPLATE_EXTRACT" "$TEMPLATE_DIR"
+          curl --fail --location --retry 3 \
+            --output "$TEMPLATE_ARCHIVE" \
+            "https://github.com/godotengine/godot/releases/download/${{ inputs.godot-version }}/Godot_v${{ inputs.godot-version }}_mono_export_templates.tpz"
+          unzip -q "$TEMPLATE_ARCHIVE" -d "$TEMPLATE_EXTRACT"
+          cp -a "$TEMPLATE_EXTRACT/templates/." "$TEMPLATE_DIR/"
+        fi
+
+    - name: Build project
+      shell: bash
+      run: |
+        set -euo pipefail
+        timeout --signal=TERM --kill-after=10s 6m \
+          bash -euo pipefail -s -- "${{ inputs.project-file }}" <<'BUILD'
+        dotnet restore "$1"
+        dotnet build "$1" --configuration Release --no-restore
+        BUILD
+
+    - name: Export Linux world server
+      shell: bash
+      run: |
+        set -euo pipefail
+        EXPORT_DIR="${{ github.workspace }}/dist/world-server"
+        rm -rf "$EXPORT_DIR"
+        mkdir -p "$EXPORT_DIR"
+        timeout --signal=TERM --kill-after=10s 8m \
+          bash -euo pipefail -s -- \
+            "${{ inputs.project-directory }}" \
+            "${{ inputs.export-preset }}" \
+            "$EXPORT_DIR" <<'EXPORT'
+        cd "$1"
+        godot --headless --export-release "$2" "$3/BrickVerseServer.x86_64"
+        EXPORT
+
+    - name: Validate server export
+      shell: bash
+      run: |
+        set -euo pipefail
+        EXPORT_DIR="${{ github.workspace }}/dist/world-server"
+        SERVER_BINARY="$EXPORT_DIR/BrickVerseServer.x86_64"
+        if [[ ! -f "$SERVER_BINARY" ]]; then
+          echo "::error::Godot server executable is missing: $SERVER_BINARY"
+          exit 1
+        fi
+        chmod +x "$SERVER_BINARY"
+        PACK_FILE="$EXPORT_DIR/BrickVerseServer.pck"
+        if [[ ! -s "$PACK_FILE" ]]; then
+          echo "::error::Godot resource pack is missing or empty: $PACK_FILE"
+          find "$EXPORT_DIR" -maxdepth 3 -type f -print | sort
+          exit 1
+        fi
+        # Godot 4.7 may store managed assemblies in the PCK instead of the
+        # legacy data_* directory, so validate the portable export payload.
+        LUAU_VM="$(find "$EXPORT_DIR" -type f -name 'Luau.VM.so' -print -quit)"
+        if [[ -z "$LUAU_VM" ]]; then
+          echo "::error::Luau.VM.so is missing from the server export."
+          exit 1
+        fi
