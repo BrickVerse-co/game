@@ -531,6 +531,27 @@ public sealed partial class InputService : Instance
 	{
 		if (IsVR)
 			LastInputDevice = "VR";
+		RefreshGameFocus();
+		ProcessInputs();
+		RecomputeMouseAxis();
+		base.Process(delta);
+	}
+
+	internal bool TryFocusCamera()
+	{
+		var viewport = GDNode.GetViewport();
+		var owner = viewport.GuiGetFocusOwner();
+		// A button can retain keyboard focus after its panel has closed.
+		if (owner != null && (!owner.IsVisibleInTree() || owner is BaseButton)
+			&& !IsMenuOpened && Root.CoreUI?.CoreUI?.CoreUIActive != true)
+			viewport.GuiReleaseFocus();
+
+		RefreshGameFocus();
+		return IsGameFocused;
+	}
+
+	private void RefreshGameFocus()
+	{
 		bool newFocused = RecomputeGameFocused();
 		if (newFocused != IsGameFocused)
 		{
@@ -547,9 +568,6 @@ public sealed partial class InputService : Instance
 			}
 			RecomputeMouseMode();
 		}
-		ProcessInputs();
-		RecomputeMouseAxis();
-		base.Process(delta);
 	}
 
 	private void ClearInputFrames()
