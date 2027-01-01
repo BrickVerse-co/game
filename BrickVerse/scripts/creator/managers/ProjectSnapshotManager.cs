@@ -152,6 +152,27 @@ public static class ProjectSnapshotManager
 			stale.Delete(recursive: true);
 	}
 
+	public static async Task<string> RecoverCopyAsync(SnapshotInfo snapshot, string originalFolder)
+	{
+		string destination = originalFolder + " - Recovered " + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+		string staging = destination + ".partial-" + Guid.NewGuid().ToString("N");
+		Directory.CreateDirectory(staging);
+		try
+		{
+			await RestoreAsync(snapshot.Path, staging);
+			if (!File.Exists(Path.Join(staging, Shared.Globals.ProjectMetaFileName)))
+				throw new InvalidDataException("The autosave has no project metadata.");
+			Directory.Move(staging, destination);
+			return destination;
+		}
+		catch
+		{
+			if (Directory.Exists(staging))
+				Directory.Delete(staging, recursive: true);
+			throw;
+		}
+	}
+
 	public static async Task RestoreAsync(string snapshotPath, string projectRoot)
 	{
 		SnapshotInfo validation = await ValidateAsync(snapshotPath);

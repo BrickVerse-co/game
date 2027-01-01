@@ -13,14 +13,13 @@ public partial class UIMenuTabButton : Button
 
 	public override void _Ready()
 	{
-		CoreUIRoot.Singleton.GameMenu.RegisterTabButton(this);
-		CoreUIRoot.Singleton.GameMenu.ViewChanged += OnViewChanged;
+		CoreUIRoot.For(this).GameMenu.ViewChanged += OnViewChanged;
 		base._Ready();
 	}
 
 	public override void _Pressed()
 	{
-		CoreUIRoot.Singleton.GameMenu.SwitchView(SwitchTo);
+		CoreUIRoot.For(this).GameMenu.SwitchView(SwitchTo);
 		base._Pressed();
 	}
 

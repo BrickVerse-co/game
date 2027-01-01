@@ -92,7 +92,9 @@ public sealed partial class Properties : TabContainer
 
 	public static void Show(Instance instance)
 	{
-		WalkProperties(Clear(instance), instance, instance.GetType());
+		var list = Clear(instance);
+		GetView(instance.Root).SetSelection([instance]);
+		WalkProperties(list, instance, instance.GetType());
 		GetView(instance.Root).TagsView.Show([instance]);
 	}
 
@@ -102,6 +104,7 @@ public sealed partial class Properties : TabContainer
 			return;
 		VBoxContainer list = Clear(instances[0]);
 		GetView(instances[0].Root).TagsView.Show(instances);
+		GetView(instances[0].Root).SetSelection(instances);
 
 		foreach (Type commonType in GetCommonTypes(instances))
 		{
@@ -149,6 +152,7 @@ public sealed partial class Properties : TabContainer
 	{
 		VBoxContainer list = _gameToView[root].PropertiesContainer;
 		_gameToView[root].TagsView.Show([]);
+		_gameToView[root].SetSelection([]);
 
 		foreach (Node child in list.GetChildren())
 		{
@@ -171,6 +175,8 @@ public sealed partial class Properties : TabContainer
 	)
 	{
 		VBoxContainer layout = new() { MouseFilter = MouseFilterEnum.Ignore };
+		layout.AddThemeConstantOverride("separation", 0);
+		layout.Visible = !_foldedSections.GetValueOrDefault(type.Name);
 
 		bool hasProperties = false;
 
@@ -210,23 +216,14 @@ public sealed partial class Properties : TabContainer
 
 		if (hasProperties)
 		{
-			TextureRect icon = new()
-			{
-				Texture = Globals.LoadIcon(type.Name),
-				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-				StretchMode = TextureRect.StretchModeEnum.KeepAspect,
-				CustomMinimumSize = new(18, 18),
-			};
-
 			Label title = new()
 			{
-				Text = type.Name,
+				Text = type.Name switch { "Dynamic" => "Transform", "Part" => "Behavior", _ => type.Name },
 				TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
 				CustomMinimumSize = new(0, 18),
 				SizeFlagsHorizontal = SizeFlags.ExpandFill,
 			};
-			title.AddThemeColorOverride("font_color", new(0xccccccff));
-			title.AddThemeFontSizeOverride("font_size", 14);
+			title.ThemeTypeVariation = "CreatorInspectorLabel";
 
 			TextureRect arrow = new()
 			{
@@ -238,27 +235,15 @@ public sealed partial class Properties : TabContainer
 			};
 
 			HBoxContainer hbox = new() { MouseFilter = MouseFilterEnum.Pass };
-			hbox.AddChild(icon);
 			hbox.AddChild(title);
 			hbox.AddChild(arrow);
 
 			PanelContainer header = new() { MouseDefaultCursorShape = CursorShape.PointingHand };
-			header.AddThemeStyleboxOverride(
-				"panel",
-				new StyleBoxFlat()
-				{
-					BgColor = new(0x161616ff),
-					CornerRadiusTopLeft = 6,
-					CornerRadiusTopRight = 6,
-					CornerRadiusBottomRight = 6,
-					CornerRadiusBottomLeft = 6,
-					ExpandMarginLeft = 4,
-					ContentMarginLeft = 2,
-					ContentMarginTop = 4,
-					ContentMarginRight = 6,
-					ContentMarginBottom = 4,
-				}
-			);
+			header.Name = type.Name;
+			header.ThemeTypeVariation = "CreatorInspectorHeader";
+			header.CustomMinimumSize = new(0, 24);
+			arrow.Texture = layout.Visible ? _arrowDown : _arrowRight;
+			hbox.MoveChild(arrow, 0);
 			header.AddChild(hbox);
 			list.AddChild(header);
 			list.AddChild(layout);
@@ -282,6 +267,8 @@ public sealed partial class Properties : TabContainer
 		}
 	}
 
+	internal static bool IsFolded(string name) => _foldedSections.GetValueOrDefault(name);
+
 	private static void ToggleSection(string typeName, VBoxContainer layout, TextureRect arrow)
 	{
 		bool folded = _foldedSections.GetValueOrDefault(typeName);
@@ -296,13 +283,14 @@ public sealed partial class Properties : TabContainer
 		PropertyInfo property
 	)
 	{
-		HBoxContainer container = new();
+		HBoxContainer container = new() { CustomMinimumSize = new(0, 24) };
 		PropertyLabel t = new()
 		{
 			Text = property.Name,
 			VerticalAlignment = VerticalAlignment.Center,
 			TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
 			CustomMinimumSize = new(88, 24),
+			ThemeTypeVariation = "CreatorMutedLabel",
 			TooltipText = property.Name,
 			MouseFilter = MouseFilterEnum.Pass,
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
@@ -328,23 +316,47 @@ public sealed partial class Properties : TabContainer
 		if (input is BooleanProperty)
 		{
 			// Special center for booleans
-			c.SizeFlagsHorizontal = SizeFlags.Expand | SizeFlags.ShrinkCenter;
+			c.SizeFlagsHorizontal = SizeFlags.Expand | SizeFlags.ShrinkBegin;
 		}
 		else
 		{
 			c.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		}
 
-		container.AddChild((Node)input);
+		InspectorValue? compact = null;
+		if (c is SpinBox or Vector3Property or Vector2Property)
+		{
+			compact = new InspectorValue { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 0.6f };
+			compact.Bind(c, input);
+			container.AddChild(compact);
+		}
+		else
+			container.AddChild(c);
+		container.AddThemeConstantOverride("separation", 8);
+		container.Draw += () =>
+		{
+			var edge = new Color("303236");
+			container.DrawLine(new(0, container.Size.Y - 1), new(container.Size.X, container.Size.Y - 1), edge);
+			container.DrawLine(new(t.Size.X + 4, 0), new(t.Size.X + 4, container.Size.Y), edge);
+		};
+		void SetInput(object? value)
+		{
+			if (!IsInstanceValid(c))
+				return;
+			input.SetValue(value);
+			compact?.Refresh();
+		}
 
 		// Wait one frame for property to be ready
 		Callable
 			.From(() =>
 			{
+				if (!IsInstanceValid(c) || !c.IsInsideTree())
+					return;
 				Dictionary<NetworkedObject, object?> previewOldValues = [];
 
 				NetworkedObject first = networkedObjects[0];
-				input.SetValue(property.GetValue(first));
+				SetInput(property.GetValue(first));
 				World root = first.Root;
 
 				CreatorHistory history = first.Root.CreatorContext.History;
@@ -370,7 +382,7 @@ public sealed partial class Properties : TabContainer
 					if (propName == property.Name && IsInstanceValid((Node)input))
 					{
 						object? value = property.GetValue(target);
-						input.SetValue(value);
+						SetInput(value);
 					}
 				};
 
@@ -414,7 +426,7 @@ public sealed partial class Properties : TabContainer
 								{
 									property.SetValue(item, val);
 								}
-								input.SetValue(val);
+								SetInput(val);
 							}
 						)
 					);
@@ -427,7 +439,7 @@ public sealed partial class Properties : TabContainer
 								{
 									property.SetValue(item, oldValues[item]);
 								}
-								input.SetValue(oldValues[networkedObjects[0]]);
+								SetInput(oldValues[networkedObjects[0]]);
 							}
 						)
 					);

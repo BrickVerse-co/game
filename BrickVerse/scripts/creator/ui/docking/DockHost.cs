@@ -30,7 +30,7 @@ public sealed partial class DockHost : VBoxContainer
 	private PanelContainer _body = null!;
 	private bool _syncingTabSelection;
 	private bool _minimized;
-	private Button _minimizeButton = null!;
+	private bool IsBottom => HostId.StartsWith("bottom.", System.StringComparison.Ordinal);
 	private float _expandedSplitHeight;
 
 	public override void _Ready()
@@ -39,45 +39,96 @@ public sealed partial class DockHost : VBoxContainer
 		_body = GetNode<PanelContainer>("Body");
 
 		_tabBar.Host = this;
-		_tabBar.TabCloseDisplayPolicy = TabBar.CloseButtonDisplayPolicy.ShowAlways;
+		_tabBar.TabCloseDisplayPolicy = TabBar.CloseButtonDisplayPolicy.ShowNever;
 		_tabBar.DragToRearrangeEnabled = false;
 		_tabBar.AddThemeConstantOverride("icon_max_width", 16);
-		Texture2D? closeIcon = GD.Load<Texture2D>("res://assets/textures/ui-icons/dock-close.svg");
-		if (closeIcon != null)
-			_tabBar.AddThemeIconOverride("close", closeIcon);
+		_tabBar.AddThemeFontSizeOverride("font_size", IsBottom ? 12 : 13);
+		AddThemeConstantOverride("separation", 0);
+		if (IsBottom)
+		{
+			foreach (var state in new[] { "tab_selected", "tab_unselected", "tab_hovered" })
+			{
+				var style = (StyleBox)_tabBar.GetThemeStylebox(state).Duplicate();
+				style.ContentMarginRight = 39;
+				_tabBar.AddThemeStyleboxOverride(state, style);
+			}
+		}
+		else
+		{
+			_tabBar.AddThemeFontOverride("font", GetThemeFont("font", "CreatorDockHeaderLabel"));
+			_tabBar.AddThemeStyleboxOverride("tab_selected", new StyleBoxEmpty { ContentMarginLeft = 12, ContentMarginRight = 12 });
+		}
+		_tabBar.CustomMinimumSize = new(0, 34);
 		_tabBar.TabSelected += OnTabSelected;
 		_tabBar.TabClosePressed += OnTabClosePressed;
-
-		_minimizeButton = new Button
+		var bar = GetNode<HBoxContainer>("Bar");
+		bar.AddThemeConstantOverride("separation", 0);
+		var menu = new MenuButton
 		{
-			Name = "Minimize",
-			Text = "−",
-			Flat = true,
-			TooltipText = "Collapse dock content",
-			CustomMinimumSize = new Vector2(20, 20),
-			FocusMode = FocusModeEnum.None,
+			Name = "DockOptions", TooltipText = "Dock options",
+			Icon = GD.Load<Texture2D>("res://assets/textures/creator/lucide/ellipsis.svg"),
+			ThemeTypeVariation = "CreatorIconButton", CustomMinimumSize = new(24, 24),
+			IconAlignment = HorizontalAlignment.Center,
 		};
-		_minimizeButton.AddThemeFontSizeOverride("font_size", 13);
-		_minimizeButton.Pressed += ToggleMinimized;
-		GetNode<Control>("Bar").AddChild(_minimizeButton);
-
-		Button popOut = new()
+		if (HostId.StartsWith("right.", System.StringComparison.Ordinal))
 		{
-			Name = "PopOut",
-			Text = "□",
-			Flat = true,
-			TooltipText = "Open active tab in a separate window",
-			CustomMinimumSize = new Vector2(20, 20),
-			FocusMode = FocusModeEnum.None,
+			var insert = new Button
+			{
+				Name = "InsertObject", Visible = false, TooltipText = "Insert object",
+				ThemeTypeVariation = "CreatorIconButton", CustomMinimumSize = new(24, 24),
+				IconAlignment = HorizontalAlignment.Center,
+				Icon = GD.Load<Texture2D>("res://assets/textures/creator/lucide/plus.svg"),
+			};
+			insert.Pressed += () => BrickVerse.Datamodel.Creator.CreatorService.Interface.OpenInsertMenu();
+			bar.AddChild(insert);
+		}
+		bar.AddChild(menu);
+		PopupMenu options = menu.GetPopup();
+		menu.AboutToPopup += () =>
+		{
+			options.Clear();
+			for (int i = 0; i < _panels.Count; i++)
+				if (DockManager.IsPanelVisible(_panels[i].Id))
+					options.AddItem(_panels[i].Title, i);
+			options.AddSeparator();
+			options.AddItem(_minimized ? "Restore" : "Collapse", _panels.Count);
+			options.AddItem("Open in separate window", _panels.Count + 1);
 		};
-		popOut.AddThemeFontSizeOverride("font_size", 12);
-		popOut.Pressed += () =>
+		options.IdPressed += id =>
 		{
-			if (ActivePanel != null)
+			if (id < _panels.Count)
+				ActivatePanel(_panels[(int)id].Id);
+			else if (id == _panels.Count)
+				ToggleMinimized();
+			else if (ActivePanel != null)
 				DockManager.PopOutPanel(ActivePanel.Id);
 		};
-		GetNode<Control>("Bar").AddChild(popOut);
+		var close = new Button
+		{
+			Name = "CloseDock", TooltipText = IsBottom ? "Collapse or restore" : "Close panel",
+			ThemeTypeVariation = "CreatorIconButton", CustomMinimumSize = new(24, 24),
+			IconAlignment = HorizontalAlignment.Center,
+			Icon = GD.Load<Texture2D>("res://assets/textures/creator/lucide/" + (IsBottom ? "chevron-down" : "x") + ".svg"),
+		};
+		close.Pressed += () =>
+		{
+			if (IsBottom)
+				ToggleMinimized();
+			else
+				OnTabClosePressed(ActiveIndex);
+		};
+		bar.AddChild(close);
 
+		if (HostId == "bottom.single")
+		{
+			foreach (var (name, icon, index) in new[] { ("Problems", "triangle-alert", 1), ("Debugger", "code-xml", 2) })
+			{
+				var panel = new DiagnosticPanel { Name = name };
+				panel.SetMeta("_dock_icon", GD.Load<Texture2D>($"res://assets/textures/creator/lucide/{icon}.svg"));
+				_body.AddChild(panel);
+				_body.MoveChild(panel, index);
+			}
+		}
 		foreach (Node child in _body.GetChildren())
 		{
 			if (IsDockableChild(child) && child is Control control)
@@ -107,8 +158,12 @@ public sealed partial class DockHost : VBoxContainer
 
 	private void OnTabSelected(long idx)
 	{
-		if (!_syncingTabSelection)
+		if (!_syncingTabSelection && idx >= 0 && idx != ActiveIndex)
+		{
 			ActivateIndex((int)idx);
+			if (IsNodeReady())
+				DockManager.SaveLayout();
+		}
 	}
 
 	public override void _ExitTree() => DockManager.UnregisterHost(this);
@@ -136,6 +191,8 @@ public sealed partial class DockHost : VBoxContainer
 		if (index < 0)
 			return false;
 		RevealRegion();
+		if (_minimized)
+			ToggleMinimized();
 		ActivateIndex(index);
 		return true;
 	}
@@ -143,6 +200,13 @@ public sealed partial class DockHost : VBoxContainer
 	private void RevealRegion()
 	{
 		FindCollapsiblePanel()?.SetCollapsed(false);
+	}
+
+	public void RestoreHeader()
+	{
+		_minimized = false;
+		_body.Show();
+		QueueRedraw();
 	}
 
 	private void ToggleMinimized()
@@ -153,8 +217,6 @@ public sealed partial class DockHost : VBoxContainer
 
 		_minimized = !_minimized;
 		_body.Visible = !_minimized;
-		_minimizeButton.Text = _minimized ? "+" : "−";
-		_minimizeButton.TooltipText = _minimized ? "Restore dock content" : "Collapse dock content";
 		DockRegion? region = FindDockRegion();
 		if (region is { IsSplit: true } && split != null)
 		{
@@ -225,10 +287,10 @@ public sealed partial class DockHost : VBoxContainer
 		if (index < 0)
 			return;
 
-		_tabBar.SetTabHidden(index, !visible);
+		_tabBar.SetTabHidden(index, !visible || (!IsBottom && ActiveIndex != index));
 		if (!visible && ActiveIndex == index)
 		{
-			int replacement = _panels.FindIndex(panel => panel.Id != panelId);
+			int replacement = _panels.FindIndex(panel => panel.Id != panelId && DockManager.IsPanelVisible(panel.Id));
 			if (replacement >= 0)
 				ActivateIndex(replacement);
 		}
@@ -240,7 +302,8 @@ public sealed partial class DockHost : VBoxContainer
 		if (index < 0)
 			return false;
 		_panels[index].Icon = icon;
-		_tabBar.SetTabIcon(index, icon);
+		if (IsBottom)
+			_tabBar.SetTabIcon(index, icon);
 		return true;
 	}
 
@@ -274,7 +337,8 @@ public sealed partial class DockHost : VBoxContainer
 			index = _panels.Count;
 		_panels.Insert(index, panel);
 
-		_tabBar.AddTab(panel.Title, panel.Icon);
+		_tabBar.AddTab(panel.Title, !IsBottom ? null : panel.Id == "Output"
+			? GD.Load<Texture2D>("res://assets/textures/creator/lucide/terminal.svg") : panel.Icon);
 		int addedAt = _tabBar.TabCount - 1;
 		bool panelVisible = DockManager.IsPanelVisible(panel.Id);
 		_tabBar.SetTabHidden(addedAt, !panelVisible);
@@ -297,9 +361,16 @@ public sealed partial class DockHost : VBoxContainer
 			return null;
 
 		DockPanel canonical = _panels[idx];
+		if (canonical.Content is DebugConsole console)
+			console.Actions.Reparent(console.GetNode("VBoxContainer/SearchBar"), false);
+		canonical.Content.Hide();
 		_panels.RemoveAt(idx);
+		_syncingTabSelection = true;
 		_tabBar.RemoveTab(idx);
+		_syncingTabSelection = false;
 		ActiveIndex = _panels.Count == 0 ? -1 : Mathf.Clamp(idx, 0, _panels.Count - 1);
+		if (ActiveIndex >= 0 && !DockManager.IsPanelVisible(_panels[ActiveIndex].Id))
+			ActiveIndex = _panels.FindIndex(candidate => DockManager.IsPanelVisible(candidate.Id));
 		if (ActiveIndex >= 0)
 			ActivateIndex(ActiveIndex);
 
@@ -331,16 +402,30 @@ public sealed partial class DockHost : VBoxContainer
 			return;
 
 		ActiveIndex = idx;
+		if (IsBottom && ActivePanel?.Content is DebugConsole console)
+		{
+			var bar = GetNode<HBoxContainer>("Bar");
+			if (console.Actions.GetParent() != bar)
+			{
+				console.Actions.Reparent(bar, false);
+				bar.MoveChild(console.Actions, 1);
+			}
+		}
+		if (GetNodeOrNull<Control>("Bar/OutputActions") is { } actions)
+			actions.Visible = ActivePanel?.Content is DebugConsole;
+		if (GetNodeOrNull<Button>("Bar/InsertObject") is { } insert)
+			insert.Visible = ActivePanel?.Id == "Explorer";
 		for (int i = 0; i < _panels.Count; i++)
 			_panels[i].Content.Visible = i == idx;
-
-		if (_tabBar.CurrentTab == idx)
-			return;
 
 		_syncingTabSelection = true;
 		try
 		{
+			_tabBar.SetTabHidden(idx, false);
 			_tabBar.CurrentTab = idx;
+			if (!IsBottom)
+				for (int i = 0; i < _panels.Count; i++)
+					_tabBar.SetTabHidden(i, i != idx);
 		}
 		finally
 		{
@@ -351,6 +436,6 @@ public sealed partial class DockHost : VBoxContainer
 	public override void _Draw()
 	{
 		Control bar = GetNode<Control>("Bar");
-		DrawRect(new Rect2(Vector2.Zero, new Vector2(Size.X, bar.Size.Y)), new Color("17191f"));
+		DrawRect(new Rect2(Vector2.Zero, new Vector2(Size.X, bar.Size.Y)), new Color("151619"));
 	}
 }

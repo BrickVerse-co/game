@@ -11,18 +11,19 @@ public partial class SpatialUIBase : Sprite3D
 {
 	public override void _Process(double delta)
 	{
-		if (World.Current == null)
+		var world = GetViewport().GetNodeOrNull<ClientEntry>("Client")?.Root ?? World.Current;
+		if (world == null)
 		{
 			Visible = false;
 			return;
 		}
-		Camera? cam = World.Current!.Environment.CurrentCamera;
+		Camera? cam = world.Environment.CurrentCamera;
 
 		if (cam != null)
 		{
 			Visible =
 				(cam.Position - GlobalPosition).Length()
-				< World.Current.CoreUI.ChatBubbleRenderDistance;
+				< world.CoreUI.ChatBubbleRenderDistance;
 		}
 	}
 }

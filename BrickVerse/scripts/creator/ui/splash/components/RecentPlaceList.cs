@@ -55,21 +55,49 @@ public partial class RecentPlaceList : Control
 	[Export]
 	private Label? _emptyHint;
 	private readonly List<CloudProject> _cloudProjects = [];
+	private readonly Dictionary<string, RecentPlaceCard> _cards = [];
+	private readonly HashSet<string> _recentPaths = [];
 	private bool _loading;
+	private Button _open = null!;
+	private HBoxContainer _columns = null!;
+	private RecentPlaceCard? _selected;
+	private OptionButton? _folders;
+	private bool _reloadPending;
+	private bool _home = true;
+	private bool _browseLocal;
+	private ProjectManager.RecentData[] _recents = [];
+	private ProjectManager.RecentData[] _localProjects = [];
 
 	public override void _Ready()
 	{
 		CreatorAPI.UserAuthenticated += OnUserAuthenticated;
 		CreatorAPI.AuthenticationCleared += Reload;
 		_refreshButton.Pressed += Reload;
+		_open = _summaryLabel.GetNode<Button>("../Open");
+		_open.Pressed += () => _selected?.OpenProject();
+		_columns = _summaryLabel.GetNode<HBoxContainer>("../../Columns");
+		var background = new ColorRect { Color = new("202125"), MouseFilter = MouseFilterEnum.Ignore };
+		_columns.AddChild(background, false, InternalMode.Back);
+		background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		background.ShowBehindParent = true;
+		foreach (string title in new[] { "Name", "Location / owner", "Modified", "Status" })
+			_columns.AddChild(RecentPlaceCard.CreateColumn(title, _columns.GetChildCount()));
+
+		if (!_cloudOnly)
+		{
+			_folders = _refreshButton.GetNode<OptionButton>("../Folder");
+			_folders.ItemSelected += _ => RenderLocalProjects();
+			_refreshButton.GetNode<Button>("../AddFolder").Pressed += AddFolder;
+		}
+		Resized += ResizeCards;
 		if (_searchInput != null)
-			_searchInput.TextChanged += _ => RenderCloudProjects();
+			_searchInput.TextChanged += _ => RenderProjects();
 		if (_ownerFilter != null)
-			_ownerFilter.ItemSelected += _ => RenderCloudProjects();
+			_ownerFilter.ItemSelected += _ => RenderProjects();
 		if (_statusFilter != null)
-			_statusFilter.ItemSelected += _ => RenderCloudProjects();
+			_statusFilter.ItemSelected += _ => RenderProjects();
 		if (_sortFilter != null)
-			_sortFilter.ItemSelected += _ => RenderCloudProjects();
+			_sortFilter.ItemSelected += _ => RenderProjects();
 		_ = LoadList();
 	}
 
@@ -83,14 +111,21 @@ public partial class RecentPlaceList : Control
 
 	public void Reload()
 	{
-		if (!_loading)
+		if (_loading)
+			_reloadPending = true;
+		else
 			_ = LoadList();
 	}
 
 	private void ClearCards()
 	{
+		SelectCard(null);
+		_cards.Clear();
 		foreach (Node item in GetChildren())
+		{
+			RemoveChild(item);
 			item.QueueFree();
+		}
 	}
 
 	public async Task LoadList()
@@ -99,15 +134,24 @@ public partial class RecentPlaceList : Control
 			return;
 		_loading = true;
 		_loader.Visible = true;
+		_noProjectsView.Hide();
 		_refreshButton.Disabled = true;
 		ClearCards();
 		try
 		{
-			ProjectManager.RecentData[] recents = await ProjectManager.GetRecents();
+			ProjectManager.RecentData[] recents = await ProjectManager.GetRecents(refreshRemote: false);
+			_recents = recents;
+			_recentPaths.Clear();
+			foreach (var recent in recents)
+				_recentPaths.Add(recent.FolderPath);
 			if (_cloudOnly)
 				await LoadCloudProjects(recents);
 			else
-				RenderLocalProjects(recents);
+			{
+				_localProjects = await ProjectManager.GetLocalProjects(recents);
+				ConfigureFolders();
+				RenderLocalProjects();
+			}
 		}
 		catch (Exception ex)
 		{
@@ -124,18 +168,69 @@ public partial class RecentPlaceList : Control
 			_loader.Visible = false;
 			_refreshButton.Disabled = false;
 			_loading = false;
+			if (_reloadPending)
+			{
+				_reloadPending = false;
+				Reload();
+			}
 		}
 	}
 
-	private void RenderLocalProjects(ProjectManager.RecentData[] recents)
+	public void ShowProjects(bool home, bool browseLocal)
 	{
-		foreach (ProjectManager.RecentData recent in recents)
+		_home = home;
+		if (_folders != null)
+		{
+			_folders.Visible = browseLocal;
+			_folders.Select(0);
+			_refreshButton.GetNode<Button>("../AddFolder").Visible = browseLocal;
+			_refreshButton.Visible = !browseLocal;
+		}
+		_browseLocal = browseLocal;
+		if (_searchInput != null)
+			_searchInput.Text = "";
+		RenderLocalProjects();
+	}
+
+	private void RenderProjects()
+	{
+		if (_cloudOnly)
+			RenderCloudProjects();
+		else
+			RenderLocalProjects();
+	}
+
+	private void RenderLocalProjects()
+	{
+		HideCards();
+		var source = _browseLocal ? _localProjects : _recents;
+		string query = _searchInput?.Text.Trim() ?? "";
+		IEnumerable<ProjectManager.RecentData> filtered = source;
+		if (query.Length > 0)
+			filtered = filtered.Where(x =>
+				(x.PlaceName ?? "").Contains(query, StringComparison.OrdinalIgnoreCase)
+				|| x.FolderPath.Contains(query, StringComparison.OrdinalIgnoreCase)
+			);
+		if (_browseLocal && _folders is { Selected: > 0 })
+		{
+			string folder = _folders.GetItemTooltip(_folders.Selected);
+			filtered = filtered.Where(x => System.IO.Path.GetDirectoryName(x.FolderPath) == folder);
+		}
+		if (!_home && _sortFilter?.Selected == 1)
+			filtered = filtered.OrderBy(x => x.PlaceName, StringComparer.OrdinalIgnoreCase);
+		if (_home)
+			filtered = filtered.Take(4);
+		var visible = filtered.ToArray();
+		foreach (var recent in visible)
 			AddCard(recent);
-		_noProjectsView.Visible = recents.Length == 0;
-		_summaryLabel.Text = $"{recents.Length} local project{(recents.Length == 1 ? "" : "s")}";
+		ResizeCards();
+		if ((_cloudOnly || !_home) && visible.Length > 0)
+			SelectCard(GetChildren().OfType<RecentPlaceCard>().First(x => x.Visible));
+		_noProjectsView.Visible = visible.Length == 0;
+		_summaryLabel.Text = $"{visible.Length} places" + (_selected == null ? "" : "  •  1 selected");
 		SetEmptyCopy(
-			"No recent projects",
-			"Create a world or open a local project and it will appear here."
+			query.Length > 0 ? "No matching places" : "No places yet",
+			query.Length > 0 ? "Try another search." : "Create a place or open one from disk."
 		);
 	}
 
@@ -157,25 +252,37 @@ public partial class RecentPlaceList : Control
 			.Where(x => x.WorldId is > 0)
 			.GroupBy(x => x.WorldId!.Value)
 			.ToDictionary(x => x.Key, x => x.First());
-		foreach ((CreatorPlaceItem world, string owner) in await FetchCloudWorlds())
+		string account = CreatorAPI.UserID;
+		var projects = await CreatorAPI.GetEditableProjects();
+		if (!CreatorAPI.IsUserAuthenticated || account != CreatorAPI.UserID)
+			return;
+		foreach (CreatorPlaceItem world in projects)
 		{
 			long id = world.WorldId ?? world.Id;
 			if (id <= 0)
 				continue;
 			localWorlds.TryGetValue(id, out ProjectManager.RecentData local);
 			_cloudProjects.Add(
-				new(world, owner, local, !string.IsNullOrWhiteSpace(local.FolderPath))
+				new(world, world.Owner ?? "You", local, !string.IsNullOrWhiteSpace(local.FolderPath))
 			);
 		}
 		ConfigureOwnerFilter(_cloudProjects.Select(x => x.Owner));
+		if (_statusFilter != null)
+		{
+			bool hasStatus = _cloudProjects.Any(x => x.World.Status != null);
+			for (int i = 3; i < _statusFilter.ItemCount; i++)
+				_statusFilter.SetItemDisabled(i, !hasStatus);
+			if (!hasStatus && _statusFilter.Selected >= 3)
+				_statusFilter.Select(0);
+		}
 		RenderCloudProjects();
 	}
 
 	private void RenderCloudProjects()
 	{
-		if (!_cloudOnly)
+		if (!_cloudOnly || !CreatorAPI.IsUserAuthenticated)
 			return;
-		ClearCards();
+		HideCards();
 		IEnumerable<CloudProject> filtered = _cloudProjects;
 		string query = _searchInput?.Text.Trim() ?? "";
 		if (query.Length > 0)
@@ -193,6 +300,11 @@ public partial class RecentPlaceList : Control
 			filtered = filtered.Where(x => x.Downloaded);
 		if (_statusFilter?.Selected == 2)
 			filtered = filtered.Where(x => !x.Downloaded);
+		if (_statusFilter is { Selected: >= 3 })
+		{
+			string status = _statusFilter.GetItemText(_statusFilter.Selected);
+			filtered = filtered.Where(x => x.World.Status == status);
+		}
 		filtered = _sortFilter?.Selected switch
 		{
 			1 => filtered.OrderBy(x => x.World.Name, StringComparer.OrdinalIgnoreCase),
@@ -202,12 +314,11 @@ public partial class RecentPlaceList : Control
 		CloudProject[] visible = filtered.ToArray();
 		foreach (CloudProject project in visible)
 			AddCard(project.Local, project.World, project.Owner, project.Downloaded);
+		ResizeCards();
+		if ((_cloudOnly || !_home) && visible.Length > 0)
+			SelectCard(GetChildren().OfType<RecentPlaceCard>().First(x => x.Visible));
 		_noProjectsView.Visible = visible.Length == 0;
-		int downloaded = _cloudProjects.Count(x => x.Downloaded);
-		_summaryLabel.Text =
-			visible.Length == _cloudProjects.Count
-				? $"{_cloudProjects.Count} cloud project{(_cloudProjects.Count == 1 ? "" : "s")} · {downloaded} downloaded"
-				: $"Showing {visible.Length} of {_cloudProjects.Count}";
+		_summaryLabel.Text = $"{visible.Length} places" + (_selected == null ? "" : "  •  1 selected");
 		SetEmptyCopy(
 			_cloudProjects.Count == 0 ? "No cloud projects" : "No matching projects",
 			_cloudProjects.Count == 0
@@ -241,6 +352,71 @@ public partial class RecentPlaceList : Control
 			_emptyHint.Text = hint;
 	}
 
+	private void ConfigureFolders()
+	{
+		if (_folders == null)
+			return;
+		_folders.Clear();
+		_folders.AddItem("All folders");
+		foreach (string folder in _localProjects.Select(x => System.IO.Path.GetDirectoryName(x.FolderPath))
+			.OfType<string>().Distinct().OrderBy(x => x))
+		{
+			_folders.AddItem(System.IO.Path.GetFileName(folder));
+			_folders.SetItemTooltip(_folders.ItemCount - 1, folder);
+		}
+		_folders.Select(0);
+	}
+
+	private void AddFolder()
+	{
+		Datamodel.Creator.CreatorService.Interface.PromptFileSelect(
+			new()
+			{
+				Title = "Add folder",
+				DialogMode = DisplayServer.FileDialogMode.OpenDir,
+			},
+			paths =>
+			{
+				if (paths.Length == 0)
+					return;
+				ProjectManager.AddProjectFolder(paths[0]);
+				Reload();
+			}
+		);
+	}
+
+	public void SelectCard(RecentPlaceCard? card)
+	{
+		_selected?.SetPressedNoSignal(false);
+		_selected = card;
+		_selected?.SetPressedNoSignal(true);
+		_open.Disabled = card == null;
+	}
+
+	private void HideCards()
+	{
+		SelectCard(null);
+		foreach (RecentPlaceCard card in _cards.Values)
+			card.Hide();
+	}
+
+	private void ResizeCards()
+	{
+		float width = Size.X;
+		bool rows = _cloudOnly || !_home;
+		if (_columns == null || _columns.GetChildCount() < 4)
+			return;
+		_columns.GetChild<Control>(1).Visible = width >= 690;
+		_columns.GetChild<Control>(2).Visible = width >= 500;
+		int columns = Mathf.Clamp((int)((width + 16) / 266), 1, 4);
+		float cardWidth = Mathf.Floor((width + 16) / columns) - 16;
+		foreach (RecentPlaceCard card in _cards.Values)
+		{
+			card.SetRowMode(rows, width);
+			card.CustomMinimumSize = rows ? new(width, 64) : new(Mathf.Max(160, cardWidth), 223);
+		}
+	}
+
 	private void AddCard(
 		ProjectManager.RecentData recent,
 		CreatorPlaceItem? cloud = null,
@@ -248,27 +424,21 @@ public partial class RecentPlaceList : Control
 		bool downloaded = false
 	)
 	{
+		string key = cloud.HasValue ? $"cloud:{cloud.Value.Id}" : recent.FolderPath;
+		if (_cards.TryGetValue(key, out var existing))
+		{
+			existing.Show();
+			MoveChild(existing, -1);
+			return;
+		}
 		RecentPlaceCard card = Globals.CreateInstanceFromScene<RecentPlaceCard>(CardPath);
 		card.Data = recent;
 		card.CloudWorld = cloud;
 		card.CloudOwner = owner;
 		card.IsDownloaded = downloaded;
 		card.ListUI = this;
+		card.IsRecent = _recentPaths.Contains(recent.FolderPath);
+		_cards.Add(key, card);
 		AddChild(card);
-	}
-
-	private static async Task<List<(CreatorPlaceItem World, string Owner)>> FetchCloudWorlds()
-	{
-		List<(CreatorPlaceItem, string)> worlds = [];
-		worlds.AddRange(
-			(await CreatorAPI.GetUserWorlds(CreatorAPI.UserID)).Select(x => (x, "You"))
-		);
-		CreatorGuildItem[] guilds = await CreatorAPI.GetUserGuilds(limitToEditable: true);
-		CreatorPlaceItem[][] guildWorlds = await Task.WhenAll(
-			guilds.Select(x => CreatorAPI.GetGuildWorlds(x.Id))
-		);
-		for (int i = 0; i < guilds.Length; i++)
-			worlds.AddRange(guildWorlds[i].Select(x => (x, guilds[i].Name)));
-		return worlds.GroupBy(x => x.Item1.WorldId ?? x.Item1.Id).Select(x => x.First()).ToList();
 	}
 }

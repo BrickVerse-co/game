@@ -179,8 +179,55 @@ public partial class TerrainEditor : Control
 		CurrentTerrain?.GetMaterial(MaterialIndex)?.Kind == TerrainMaterialKind.Water;
 	private bool IsWaterBrush => IsWaterMaterial && _tool is TerrainTool.Add or TerrainTool.Remove;
 
+	private void ConfigureBrushLayout()
+	{
+		var scroll = GetNode<ScrollContainer>("Layout/Scroll");
+		var sections = scroll.GetNode<BoxContainer>("Top");
+		var tools = sections.GetNode<GridContainer>("Tools/Card/Margin/Content/Buttons");
+		foreach (var (section, title) in new[] { ("Tools", "Brush tools"), ("Brush", "Brush settings"),
+			("Material", "Material and stroke"), ("Options", "Options") })
+		{
+			var group = sections.GetNode<Control>(section);
+			group.CustomMinimumSize = Vector2.Zero;
+			var heading = group.GetNode<Label>("Title");
+			heading.Text = title;
+			heading.ThemeTypeVariation = "CreatorDockHeaderLabel";
+			heading.RemoveThemeColorOverride("font_color");
+		}
+		_removeButton.Text = "Subtract";
+		tools.MoveChild(_growButton, 2);
+		tools.MoveChild(_paintButton, 5);
+		foreach (var (button, icon) in new[] { (_addButton, "plus"), (_removeButton, "x"),
+			(_paintButton, "paintbrush"), (_flattenButton, "scaling"), (_growButton, "mountain"),
+			(_smoothButton, "layers"), (_erodeButton, "settings-2"), (_grassButton, "tree-pine") })
+		{
+			button.Icon = GD.Load<Texture2D>($"res://assets/textures/creator/lucide/{icon}.svg");
+			button.IconAlignment = HorizontalAlignment.Center;
+			button.AddThemeFontSizeOverride("font_size", 11);
+			button.AddThemeConstantOverride("icon_max_width", 17);
+		}
+		void Arrange()
+		{
+			bool narrow = Size.X < 500;
+			sections.Vertical = narrow;
+			sections.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+			scroll.VerticalScrollMode = ScrollContainer.ScrollMode.Auto;
+			tools.Columns = narrow ? 3 : 4;
+			foreach (var node in tools.GetChildren())
+			{
+				if (node is not Button button)
+					continue;
+				button.VerticalIconAlignment = VerticalAlignment.Top;
+				button.CustomMinimumSize = new(narrow ? 60 : 74, narrow ? 58 : 46);
+			}
+		}
+		Resized += Arrange;
+		Arrange();
+	}
+
 	public override void _Ready()
 	{
+		ConfigureBrushLayout();
 		_toolButtons[_addButton] = TerrainTool.Add;
 		_toolButtons[_removeButton] = TerrainTool.Remove;
 		_toolButtons[_paintButton] = TerrainTool.Paint;

@@ -2,10 +2,10 @@
 
 [ext_resource type="Script" uid="uid://hadpx003sfr6" path="res://scripts/creator/ui/splash/AuthSplash.cs" id="1"]
 [ext_resource type="Texture2D" uid="uid://d0kk4a5kbrup8" path="res://assets/textures/creator/creator_login_bg.svg" id="2"]
-[ext_resource type="FontFile" uid="uid://bcqd3fm44o8nd" path="res://assets/fonts/Montserrat-Regular.ttf" id="3"]
-[ext_resource type="FontFile" uid="uid://uhvraicn27bd" path="res://assets/fonts/Montserrat-SemiBold.ttf" id="4"]
-[ext_resource type="FontFile" uid="uid://m4xop7hv7qhg" path="res://assets/fonts/Montserrat-Bold.ttf" id="5"]
-[ext_resource type="FontFile" uid="uid://brlqij14aeyxy" path="res://assets/fonts/Montserrat-Medium.ttf" id="6_7v16m"]
+[ext_resource type="FontFile" path="res://assets/fonts/creator/Inter-Variable.ttf" id="3"]
+[ext_resource type="FontFile" path="res://assets/fonts/creator/Inter-Variable.ttf" id="4"]
+[ext_resource type="FontFile" path="res://assets/fonts/creator/Inter-Variable.ttf" id="5"]
+[ext_resource type="FontFile" path="res://assets/fonts/creator/Inter-Variable.ttf" id="6_7v16m"]
 [ext_resource type="Texture2D" uid="uid://cmf73lrwaxnad" path="res://assets/textures/logo/logo-black.png" id="7_8vho0"]
 [ext_resource type="Texture2D" uid="uid://dwqjb7jgqqk0v" path="res://assets/textures/logo/light_long.png" id="7_brand"]
 
@@ -13,36 +13,36 @@
 bg_color = Color(0.047, 0.049, 0.063, 1)
 
 [sub_resource type="StyleBoxFlat" id="card"]
-bg_color = Color(0.061, 0.061, 0.071, 0.99)
+bg_color = Color(0.098, 0.102, 0.114, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.29, 0.3, 0.34, 0.58)
-corner_radius_top_left = 28
-corner_radius_top_right = 28
-corner_radius_bottom_right = 28
-corner_radius_bottom_left = 28
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
 shadow_color = Color(0, 0, 0, 0.36)
 shadow_size = 24
 shadow_offset = Vector2(0, 10)
 
 [sub_resource type="StyleBoxFlat" id="primary"]
-bg_color = Color(0.196, 0.345, 1, 1)
+bg_color = Color(0.91, 0.914, 0.922, 1)
 corner_radius_top_left = 11
 corner_radius_top_right = 11
 corner_radius_bottom_right = 11
 corner_radius_bottom_left = 11
 
 [sub_resource type="StyleBoxFlat" id="primary_pressed"]
-bg_color = Color(0.157, 0.294, 0.91, 1)
+bg_color = Color(0.72, 0.79, 0.89, 1)
 corner_radius_top_left = 11
 corner_radius_top_right = 11
 corner_radius_bottom_right = 11
 corner_radius_bottom_left = 11
 
 [sub_resource type="StyleBoxFlat" id="primary_hover"]
-bg_color = Color(0.247, 0.392, 1, 1)
+bg_color = Color(1, 1, 1, 1)
 corner_radius_top_left = 11
 corner_radius_top_right = 11
 corner_radius_bottom_right = 11
@@ -65,33 +65,17 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.31, 0.31, 0.35, 0.58)
-corner_radius_top_left = 14
-corner_radius_top_right = 14
-corner_radius_bottom_right = 14
-corner_radius_bottom_left = 14
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
 
 [sub_resource type="StyleBoxFlat" id="qr_panel"]
 bg_color = Color(0.089, 0.089, 0.102, 1)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-
-[sub_resource type="Shader" id="qr_round_shader"]
-code = "shader_type canvas_item;
-uniform float corner_radius : hint_range(0.0, 0.25) = 0.065;
-void fragment() {
-    vec2 edge = abs(UV - vec2(0.5)) - vec2(0.5 - corner_radius);
-    float distance_to_edge = length(max(edge, vec2(0.0))) - corner_radius;
-    vec4 color = texture(TEXTURE, UV);
-    color.a *= 1.0 - smoothstep(0.0, max(fwidth(distance_to_edge), 0.001), distance_to_edge);
-    COLOR = color;
-}
-"
-
-[sub_resource type="ShaderMaterial" id="qr_round_material"]
-shader = SubResource("qr_round_shader")
-shader_parameter/corner_radius = 0.065
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
 
 [sub_resource type="StyleBoxFlat" id="qr_logo_backing"]
 bg_color = Color(1, 1, 1, 1)
@@ -214,16 +198,16 @@ offset_bottom = 27.0
 grow_horizontal = 2
 grow_vertical = 2
 focus_mode = 1
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
-theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_color = Color(0.082, 0.086, 0.098, 1)
+theme_override_colors/font_pressed_color = Color(0.082, 0.086, 0.098, 1)
+theme_override_colors/font_hover_color = Color(0.082, 0.086, 0.098, 1)
 theme_override_fonts/font = ExtResource("4")
 theme_override_font_sizes/font_size = 17
 theme_override_styles/normal = SubResource("primary")
 theme_override_styles/pressed = SubResource("primary_pressed")
 theme_override_styles/hover = SubResource("primary_hover")
 theme_override_styles/focus = SubResource("primary_hover")
-text = "↗   Sign in"
+text = "Sign in"
 
 [node name="AccountActions" type="HBoxContainer" parent="Card/Layout/Left" unique_id=1128190076]
 layout_mode = 1
@@ -350,7 +334,7 @@ size_flags_vertical = 3
 theme_override_styles/panel = SubResource("qr_panel")
 
 [node name="Qr" type="TextureRect" parent="Card/Layout/Right/Content/QrPanel" unique_id=594258055]
-material = SubResource("qr_round_material")
+
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -370,9 +354,9 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -31.0
+offset_left = -15.0
 offset_top = -15.0
-offset_right = 31.0
+offset_right = 15.0
 offset_bottom = 15.0
 grow_horizontal = 2
 grow_vertical = 2
@@ -384,10 +368,10 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 7.0
-offset_top = 8.0
-offset_right = -7.0
-offset_bottom = -8.0
+offset_left = 3.0
+offset_top = 3.0
+offset_right = -3.0
+offset_bottom = -3.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2

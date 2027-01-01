@@ -178,6 +178,7 @@ public partial class CreatorInterface : Control, IScriptObject
 		ApplyThemeMode();
 		GetTree().NodeAdded += OnSceneTreeNodeAdded;
 		ApplyUIScale();
+		ApplyWindowFrame();
 		ApplyFullscreen();
 		ApplyVSync();
 		ApplyFpsCap();
@@ -201,6 +202,9 @@ public partial class CreatorInterface : Control, IScriptObject
 		{
 			case CreatorSettingKeys.Interface.UiScale:
 				ApplyUIScale();
+				break;
+			case CreatorSettingKeys.Creator.BorderlessWindow:
+				ApplyWindowFrame();
 				break;
 			case SharedSettingKeys.Display.Fullscreen:
 				ApplyFullscreen();
@@ -380,6 +384,17 @@ public partial class CreatorInterface : Control, IScriptObject
 		float finalScale = baseUIScale * osScale;
 
 		GetWindow().ContentScaleFactor = finalScale;
+	}
+
+	private static void ApplyWindowFrame()
+	{
+		if (Globals.IsInGDEditor || !OS.HasFeature("desktop"))
+			return;
+
+		DisplayServer.WindowSetFlag(
+			DisplayServer.WindowFlags.Borderless,
+			CreatorSettingsService.Instance.Get<bool>(CreatorSettingKeys.Creator.BorderlessWindow)
+		);
 	}
 
 	private static void ApplyFullscreen()
@@ -787,6 +802,81 @@ public partial class CreatorInterface : Control, IScriptObject
 		session.RescanFolder();
 	}
 
+	public async Task<int> ShowPlaceDecision(
+		string title,
+		string hint,
+		(string Name, string Detail)[] files,
+		string primary,
+		string secondary,
+		string? alternative = null,
+		string? note = null
+	)
+	{
+		var result = new TaskCompletionSource<int>();
+		var overlay = new ColorRect { Color = new("08090ACF"), ZIndex = 90 };
+		var workspace = CreatorGUIRoot.Singleton;
+		workspace.AddChild(overlay);
+		overlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		var panel = new PanelContainer();
+		overlay.AddChild(panel);
+		panel.SetAnchorsPreset(LayoutPreset.Center);
+		void FitDecision()
+		{
+			panel.Size = new(Mathf.Min(720, workspace.Size.X - 32), Mathf.Min(480, workspace.Size.Y - 32));
+			panel.Position = (workspace.Size - panel.Size) / 2;
+		}
+		overlay.Resized += FitDecision;
+		FitDecision();
+		var box = new VBoxContainer();
+		box.AddThemeConstantOverride("separation", 8);
+		var margin = new MarginContainer();
+		foreach (string side in new[] { "left", "top", "right", "bottom" })
+			margin.AddThemeConstantOverride("margin_" + side, 24);
+		panel.AddChild(margin);
+		margin.AddChild(box);
+		var heading = new Label { Text = title, ThemeTypeVariation = "CreatorSection" };
+		heading.AddThemeFontSizeOverride("font_size", 21);
+		box.AddChild(heading);
+		box.AddChild(new Label { Text = hint, ThemeTypeVariation = "CreatorMutedLabel", AutowrapMode = TextServer.AutowrapMode.WordSmart });
+		var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+		box.AddChild(scroll);
+		var list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+		scroll.AddChild(list);
+		foreach (var (name, detail) in files)
+		{
+			var row = new VBoxContainer { CustomMinimumSize = new(0, 56), Alignment = BoxContainer.AlignmentMode.Center };
+			row.AddChild(new Label { Text = name, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis });
+			row.AddChild(new Label { Text = detail, ThemeTypeVariation = "CreatorMutedLabel" });
+			list.AddChild(row);
+		}
+		if (note != null)
+			box.AddChild(new Label { Text = note, Modulate = new("E1C18C"), AutowrapMode = TextServer.AutowrapMode.WordSmart });
+		var actions = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
+		box.AddChild(actions);
+		void AddAction(string text, int choice, int width)
+		{
+			var button = new Button { Text = text, CustomMinimumSize = new(width, 31) };
+			if (choice == 1)
+				button.ThemeTypeVariation = "CreatorPrimaryButton";
+			button.Pressed += () => result.TrySetResult(choice);
+			actions.AddChild(button);
+			if (choice == 0)
+				button.GrabFocus();
+		}
+		if (alternative != null)
+		{
+			AddAction(alternative, 2, 180);
+			actions.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+		}
+		AddAction(secondary, 0, 110);
+		AddAction(primary, 1, 149);
+		overlay.TreeExiting += () => result.TrySetResult(0);
+		int choice = await result.Task;
+		if (IsInstanceValid(overlay))
+			overlay.QueueFree();
+		return choice;
+	}
+
 	public async Task<bool> PromptConfirmation(
 		string msg,
 		string title = "Please Confirm",
@@ -851,37 +941,122 @@ public partial class CreatorInterface : Control, IScriptObject
 		return await tcs.Task;
 	}
 
-	public async Task<string?> PromptCommitMessage(string defaultMessage = "")
+	public Task<string?> PromptCommitMessage(string defaultMessage = "", Window? parent = null, string? target = null)
 	{
-		TaskCompletionSource<string?> tcs = new();
-		ConfirmationDialog dialog = new()
+		var result = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+		var world = World.Current;
+		var dialog = new Window
 		{
-			Title = "Publish changes",
-			DialogText = "Optionally describe this revision for collaborators.",
-			OkButtonText = "Publish",
-			CancelButtonText = "Cancel",
+			Title = "Publish world", Borderless = true, Size = new(684, 636), MinSize = new(400, 340),
+			Transient = true, Exclusive = true, Visible = false, Theme = Theme,
+			ForceNative = parent != null,
 		};
-		LineEdit input = new()
+		Control? dim = null;
+		if (parent == null)
 		{
-			PlaceholderText = "Commit message (optional)",
-			Text = defaultMessage,
-			MaxLength = 160,
-			CustomMinimumSize = new Vector2(420, 38),
-		};
-		dialog.AddChild(input);
-		dialog.Confirmed += () =>
+			dim = new ColorRect { Color = new Color(0, 0, 0, 0.64f), ZIndex = 96 };
+			CreatorGUIRoot.Singleton.AddChild(dim);
+			dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+			dim.AddChild(dialog);
+		}
+		else parent.AddChild(dialog);
+		void Finish(string? value)
 		{
-			tcs.TrySetResult(input.Text.Trim());
+			if (!result.TrySetResult(value)) return;
+			dialog.Hide();
 			dialog.QueueFree();
-		};
-		dialog.Canceled += () =>
+			dim?.QueueFree();
+		}
+		dialog.CloseRequested += () => Finish(null);
+		dialog.TreeExiting += () => result.TrySetResult(null);
+		dialog.WindowInput += input =>
 		{
-			tcs.TrySetResult(null);
-			dialog.QueueFree();
+			if (input is InputEventKey { Keycode: Key.Escape, Pressed: true }) Finish(null);
 		};
-		PopupWindow(dialog);
-		input.GrabFocus();
-		return await tcs.Task;
+		var surface = new PanelContainer();
+		dialog.AddChild(surface);
+		surface.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+		var margin = new MarginContainer();
+		foreach (var side in new[] { "top", "right", "bottom", "left" })
+			margin.AddThemeConstantOverride("margin_" + side, 24);
+		surface.AddChild(margin);
+		var body = new VBoxContainer();
+		body.AddThemeConstantOverride("separation", 12);
+		margin.AddChild(body);
+		Label Caption(string text, bool bold = false) => new()
+		{
+			Text = text, ThemeTypeVariation = bold ? "CreatorDockHeaderLabel" : "CreatorMutedLabel",
+			TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+		};
+		var title = Caption("Publish world", true);
+		title.AddThemeFontSizeOverride("font_size", 21);
+		var header = new HBoxContainer();
+		body.AddChild(header);
+		title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+		header.AddChild(title);
+		var close = new Button { ThemeTypeVariation = "CreatorIconButton", TooltipText = "Close", Icon = GD.Load<Texture2D>("res://assets/textures/creator/lucide/x.svg") };
+		close.Pressed += () => Finish(null);
+		header.AddChild(close);
+		string project = string.IsNullOrWhiteSpace(world?.WorldName)
+			? CreatorService.CurrentSession?.Metadata.ProjectName ?? "this project" : world.WorldName;
+		body.AddChild(Caption("Deploy a new version of " + project + "."));
+		body.AddChild(new HSeparator());
+		var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+		body.AddChild(scroll);
+		var fields = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+		fields.AddThemeConstantOverride("separation", 10);
+		scroll.AddChild(fields);
+		fields.AddChild(Caption("Publishing target", true));
+		var card = new PanelContainer { CustomMinimumSize = new(0, 70) };
+		fields.AddChild(card);
+		var cardStyle = new StyleBoxFlat { BgColor = new Color("131416"), BorderColor = new Color("303136"), ContentMarginRight = 16 };
+		cardStyle.SetBorderWidthAll(1);
+		cardStyle.SetCornerRadiusAll(5);
+		card.AddThemeStyleboxOverride("panel", cardStyle);
+		var row = new HBoxContainer();
+		card.AddChild(row);
+		row.AddChild(new TextureRect { Texture = GD.Load<Texture2D>("res://assets/textures/creator/lucide/globe.svg"), StretchMode = TextureRect.StretchModeEnum.KeepCentered, CustomMinimumSize = new(48, 0) });
+		var info = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
+		info.AddChild(Caption(string.IsNullOrWhiteSpace(target) ? project : target, true));
+		info.AddChild(Caption("BrickVerse • " + (parent == null ? "Current world" : "Selected destination")));
+		row.AddChild(info);
+		var change = new Button { Text = "Change", SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+		change.Pressed += () => { Finish(null); if (parent == null) OpenWorldPublish(world, true); };
+		row.AddChild(change);
+		fields.AddChild(Caption("Release", true));
+		fields.AddChild(Caption("Version name"));
+		var version = new LineEdit { Text = defaultMessage, MaxLength = 160, CustomMinimumSize = new(0, 34) };
+		fields.AddChild(version);
+		fields.AddChild(Caption("Release notes"));
+		var notes = new TextEdit { CustomMinimumSize = new(0, 86), WrapMode = TextEdit.LineWrappingMode.Boundary };
+		fields.AddChild(notes);
+		fields.AddChild(Caption("Visibility follows the destination’s access settings."));
+		var status = Caption("");
+		fields.AddChild(status);
+		body.AddChild(new HSeparator());
+		var footer = new HBoxContainer();
+		body.AddChild(footer);
+		var cancel = new Button { Text = "Cancel", CustomMinimumSize = new(106, 32) };
+		cancel.Pressed += () => Finish(null);
+		footer.AddChild(cancel);
+		footer.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+		var publish = new Button { Text = "Publish version", ThemeTypeVariation = "CreatorPrimaryButton", CustomMinimumSize = new(164, 32) };
+		footer.AddChild(publish);
+		string Message() => (version.Text.Trim() + "\n" + notes.Text.Trim()).Trim();
+		void Validate()
+		{
+			int length = Message().Length;
+			publish.Disabled = length > 160;
+			status.Text = $"Revision message • {length}/160 characters";
+			status.Modulate = publish.Disabled ? new Color("E59090") : new Color("99D1B2");
+		}
+		notes.TextChanged += Validate;
+		version.TextChanged += _ => Validate();
+		Validate();
+		publish.Pressed += () => Finish(Message());
+		dialog.PopupCenteredClamped(new(684, 636));
+		version.GrabFocus();
+		return result.Task;
 	}
 
 	public void PromptRenameFile(string filePath)

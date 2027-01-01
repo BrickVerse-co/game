@@ -17,7 +17,9 @@ public sealed partial class WorldContainer : SubViewportContainer
 	private const string ContainerOverlayPath =
 		"res://scenes/creator/misc/game_container_overlay.tscn";
 	private readonly SubViewport _subViewport = null!;
+	internal Control Chrome { get; } = new() { MouseFilter = MouseFilterEnum.Ignore };
 	internal SubViewport RenderViewport => _subViewport;
+	internal bool Playtesting { get; set; }
 	private string? _draggingFile;
 	private bool _dragFileShown = false;
 	private Instance? _draggingModel;
@@ -58,6 +60,9 @@ public sealed partial class WorldContainer : SubViewportContainer
 		Overlay.World = game;
 		Overlay.Container = this;
 		_overlayAxis = Overlay.GetNode<ViewportAxis>("ViewportAxis");
+		// Keep editor buttons in the parent GUI so rendering input cannot swallow them.
+		AddChild(Chrome);
+		Chrome.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 		_subViewport.AddChild(Overlay);
 	}
 
@@ -82,6 +87,8 @@ public sealed partial class WorldContainer : SubViewportContainer
 
 	public override void _GuiInput(InputEvent @event)
 	{
+		if (Playtesting)
+			return;
 		if (@event is InputEventMouseButton btn && btn.Pressed)
 		{
 			GrabFocus();
@@ -91,13 +98,17 @@ public sealed partial class WorldContainer : SubViewportContainer
 		if (handledByAxis)
 			return;
 
-		_subViewport.PushInput(@event);
+		// GUI events already use the container's local coordinates.
+		_subViewport.PushInput(@event, true);
 		GodotInputEvent?.Invoke(@event);
 	}
 
 	public override void _UnhandledKeyInput(InputEvent @event)
 	{
-		_subViewport.PushInput(@event);
+		if (Playtesting)
+			return;
+		// GUI events already use the container's local coordinates.
+		_subViewport.PushInput(@event, true);
 		GodotInputEvent?.Invoke(@event);
 		base._UnhandledKeyInput(@event);
 	}
@@ -125,7 +136,7 @@ public sealed partial class WorldContainer : SubViewportContainer
 
 	public override bool _CanDropData(Vector2 atPosition, Variant data)
 	{
-		if (World.SessionType != World.SessionTypeEnum.Creator)
+		if (Playtesting || World.SessionType != World.SessionTypeEnum.Creator)
 			return false;
 		IDragDataUnion? dragData = DragData.Deserialize(data);
 

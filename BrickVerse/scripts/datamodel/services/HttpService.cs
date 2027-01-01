@@ -177,7 +177,7 @@ public sealed partial class HttpService : Instance
 		ValidateUrlAsync(url, isLocalTest).GetAwaiter().GetResult();
 	}
 
-	private static async Task<Uri> ValidateUrlAsync(string url, bool isLocalTest)
+	internal static async Task<Uri> ValidateUrlAsync(string url, bool isLocalTest)
 	{
 		if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? parsedUri))
 		{

@@ -11,6 +11,6 @@ public partial class JumpButton : Control
 {
 	public override void _Ready()
 	{
-		Visible = World.Current!.Input.IsTouchscreen;
+		Visible = CoreUIRoot.For(this).Root.Input.IsTouchscreen;
 	}
 }

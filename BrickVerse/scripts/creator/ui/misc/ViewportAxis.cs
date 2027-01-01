@@ -7,16 +7,10 @@ using Godot;
 
 namespace BrickVerse.Creator.UI;
 
-public partial class ViewportAxis : Node
+public partial class ViewportAxis : Control
 {
 	[Export]
 	public WorldContainerOverlay Overlay = null!;
-
-	[Export]
-	private Node3D _pivot = null!;
-
-	[Export]
-	private Node _container = null!;
 
 	[Export]
 	private Control _speedIndicator = null!;
@@ -25,11 +19,11 @@ public partial class ViewportAxis : Node
 	private ProgressBar _speedBar = null!;
 
 	private BrickVerse.Datamodel.Camera? _worldCamera = null;
-	private SubViewportContainer _rect = null!;
-	private Camera3D _axisCamera = null!;
-	private RayCast3D _raycast = null!;
-	private Area3D _cube = null!;
-	private Label3D? _highlighted = null;
+	private Basis _view = Basis.Identity;
+	private Vector3 _hover;
+	private readonly List<(Vector3 Normal, Vector2[] Polygon)> _faces = [];
+	private static readonly Vector3[] Normals =
+		[Vector3.Right, Vector3.Left, Vector3.Up, Vector3.Down, Vector3.Back, Vector3.Forward];
 
 	private Vector3 _tweenStart,
 		_tweenTarget;
@@ -48,12 +42,7 @@ public partial class ViewportAxis : Node
 
 	public override void _Ready()
 	{
-		_rect = GetNode<SubViewportContainer>("TextureRect");
-		_axisCamera = _pivot.GetNode<Camera3D>("Camera3D");
-		_raycast = _axisCamera.GetNode<RayCast3D>("RayCast3D");
-		_cube = _container.GetNode<Area3D>("Cube");
-
-		_raycast.Enabled = true;
+		MouseExited += () => Highlight(Vector3.Zero);
 		_speedIndicator.Visible = false;
 	}
 
@@ -66,7 +55,8 @@ public partial class ViewportAxis : Node
 			_worldCamera?.Rotation = _tweenStart.Lerp(_tweenTarget, t);
 		}
 
-		BrickVerse.Datamodel.Camera camera = Overlay.World.CreatorContext.Freelook;
+		if (Overlay?.World?.CreatorContext?.Freelook is not { } camera)
+			return;
 		if (_worldCamera != camera)
 		{
 			if (_worldCamera != null)
@@ -78,7 +68,12 @@ public partial class ViewportAxis : Node
 			_worldCamera.MoveSpeedChanged += ShowMoveSpeed;
 		}
 
-		_pivot.GlobalRotation = _worldCamera.Camera3D.GlobalRotation;
+		Basis view = camera.Camera3D.GlobalBasis.Orthonormalized().Transposed();
+		if (!_view.IsEqualApprox(view))
+		{
+			_view = view;
+			QueueRedraw();
+		}
 
 		if (_speedIndicatorTime > 0f)
 		{
@@ -108,89 +103,78 @@ public partial class ViewportAxis : Node
 		_speedIndicatorTime = SpeedIndicatorDuration + SpeedIndicatorFadeDuration;
 	}
 
-	public bool HandleInput(InputEvent @event)
+	// Draw and hit-test the same projected faces, without a second 3D viewport.
+	public override void _Draw()
 	{
-		if (@event is InputEventMouse && (!ProjectMouse() || !_raycast.IsColliding()))
+		DrawStyleBox(GetThemeStylebox("panel", "CreatorViewportOverlay"), new Rect2(Vector2.Zero, Size));
+		_faces.Clear();
+		Vector2 center = Size / 2;
+		Vector2 Project(Vector3 point)
 		{
-			Unhighlight();
+			Vector3 local = _view * point;
+			return center + new Vector2(local.X, -local.Y) * 13;
+		}
+		foreach (var normal in Normals)
+		{
+			if ((_view * normal).Z <= 0.001f)
+				continue;
+			var u = normal.Cross(normal.Y == 0 ? Vector3.Up : Vector3.Back);
+			var v = normal.Cross(u);
+			Vector2[] face = [Project(normal + u + v), Project(normal - u + v),
+				Project(normal - u - v), Project(normal + u - v)];
+			_faces.Add((normal, face));
+			DrawColoredPolygon(face, new Color(normal == _hover ? "53667F" : "232529"));
+			for (int i = 0; i < 4; i++)
+				DrawLine(face[i], face[(i + 1) % 4], new Color("E7E8EA"), 1.3f, true);
+		}
+		void Axis(string text, Vector3 direction, string color)
+		{
+			var pos = Project(direction * 2);
+			if (pos.DistanceTo(center) > 19)
+				DrawString(GetThemeDefaultFont(), pos + new Vector2(-3, 3), text,
+					HorizontalAlignment.Left, -1, 10, new Color(color));
+		}
+		Axis("X", Vector3.Right, "D18B8B");
+		Axis("Y", Vector3.Up, "8FC6A6");
+		Axis("Z", Vector3.Back, "B8C9E2");
+	}
+
+	private void Highlight(Vector3 normal)
+	{
+		if (_hover == normal)
+			return;
+		_hover = normal;
+		QueueRedraw();
+	}
+
+	public bool HandleInput(InputEvent input)
+	{
+		if (_worldCamera == null)
+			return false;
+		if (input is InputEventKey { Pressed: true, Echo: false } key
+			&& KeyToRotation.TryGetValue(key.Keycode, out var rotations))
+		{
+			RotateWorldCamera(key.CtrlPressed ? rotations.withMod : rotations.noMod);
+			return true;
+		}
+		if (!IsVisibleInTree() || input is not InputEventMouse)
+			return false;
+		var point = GetLocalMousePosition();
+		foreach (var (normal, face) in _faces)
+		{
+			if (!Geometry2D.IsPointInPolygon(point, face))
+				continue;
+			Highlight(normal);
+			if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
+			{
+				Vector3 up = normal.Y != 0 ? Vector3.Back : Vector3.Up;
+				RotateWorldCamera(Basis.LookingAt(-normal, up).GetEuler() * (180f / Mathf.Pi));
+				return true;
+			}
 			return false;
 		}
-
-		Vector3 normal = _raycast.GetCollisionNormal();
-		switch (@event)
-		{
-			case InputEventMouseMotion:
-				HighlightLabel(normal);
-				break;
-			case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
-				if (_worldCamera != null)
-				{
-					Vector3 up = Mathf.Abs(normal.Y) > 0.9f ? Vector3.Back : Vector3.Up;
-					Basis targetBasis = Basis.LookingAt(-normal, up);
-					RotateWorldCamera(targetBasis.GetEuler() * (180f / Mathf.Pi));
-				}
-				return true;
-			case InputEventKey eventKey:
-				if (eventKey.Echo || !eventKey.Pressed)
-					break;
-				if (!KeyToRotation.TryGetValue(eventKey.Keycode, out var rotations))
-					break;
-				RotateWorldCamera(eventKey.CtrlPressed ? rotations.withMod : rotations.noMod);
-				return true;
-		}
+		Highlight(Vector3.Zero);
 		return false;
-	}
-
-	private bool ProjectMouse()
-	{
-		var mousePos = _rect.GetLocalMousePosition();
-		if (mousePos.X < 0 && mousePos.Y < 0)
-			return false;
-
-		var rayOrigin = _axisCamera.ProjectRayOrigin(mousePos);
-		var rayNormal = _axisCamera.ProjectRayNormal(mousePos);
-		_raycast.Position = _axisCamera.ToLocal(rayOrigin);
-		_raycast.TargetPosition = _axisCamera.ToLocal(rayOrigin + rayNormal * 10f);
-		_raycast.ForceRaycastUpdate();
-		return true;
-	}
-
-	private readonly Dictionary<Vector3I, string> labelSuffixes = new()
-	{
-		{ Vector3I.Left, "Left" },
-		{ Vector3I.Right, "Right" },
-		{ Vector3I.Up, "Top" },
-		{ Vector3I.Down, "Bottom" },
-		{ Vector3I.Forward, "Back" },
-		{ Vector3I.Back, "Front" },
-	};
-
-	private void Unhighlight()
-	{
-		if (_highlighted == null)
-			return;
-		_highlighted.Modulate = Colors.Black;
-		_highlighted = null;
-	}
-
-	private void HighlightLabel(Vector3 normal)
-	{
-		var normalI = new Vector3I((int)normal.X, (int)normal.Y, (int)normal.Z);
-		var labelPath = "MeshInstance3D/Label3D" + labelSuffixes[normalI];
-		var toHighlight = _cube.GetNode<Label3D>(labelPath);
-		if (_highlighted == toHighlight)
-			return;
-
-		Color color = normalI switch
-		{
-			{ X: not 0 } => new Color(0xd60000ff),
-			{ Y: not 0 } => new Color(0x26d165ff),
-			_ => new Color(0x0048ffff),
-		};
-
-		Unhighlight();
-		_highlighted = toHighlight;
-		_highlighted.Modulate = color;
 	}
 
 	private static float Shorten(float from, float to)

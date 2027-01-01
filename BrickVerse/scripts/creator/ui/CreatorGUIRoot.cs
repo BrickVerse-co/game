@@ -57,8 +57,8 @@ public sealed partial class CreatorGUIRoot : Control
 			};
 			node.TreeExiting += () =>
 			{
-				if (wasVisible)
-					CreatorSoundEffects.PlayModalClose();
+				if (wasVisible && IsInsideTree() && !IsQueuedForDeletion())
+					Callable.From(CreatorSoundEffects.PlayModalClose).CallDeferred();
 			};
 		}
 		foreach (Node child in node.GetChildren())

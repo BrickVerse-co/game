@@ -88,9 +88,11 @@ public class NetworkInstance
 		_peer = new();
 	}
 
-	public void CreateServer(int port = DefaultPort, int maxChannels = 3)
+	internal int LocalPort => _peer.GetLocalPort();
+
+	public void CreateServer(int port = DefaultPort, int maxChannels = 3, string address = "*")
 	{
-		Error e = _peer.CreateHostBound("*", port, DefaultCapacity, maxChannels);
+		Error e = _peer.CreateHostBound(address, port, DefaultCapacity, maxChannels);
 		_peer.Compress(CompressionMode);
 
 		if (e != Error.Ok)

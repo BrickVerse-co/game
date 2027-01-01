@@ -45,6 +45,7 @@ public partial class WebAssetLoader : Node
 			{
 				case WebResourceType.Image:
 				{
+					buffer = await ImageBufferDecoder.ResolveThumbnail(buffer, item.URL);
 					Image image = ImageBufferDecoder.Decode(buffer, item.URL);
 					image.FixAlphaEdges();
 					Error mipmapError = image.GenerateMipmaps();

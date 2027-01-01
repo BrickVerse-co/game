@@ -201,19 +201,7 @@ public sealed partial class Menu : PanelContainer
 					Text = "Publish",
 					Icon = "publish",
 					RequireGameOpen = true,
-					Pressed = async () =>
-					{
-						if (World.Current != null)
-						{
-							CreatorService.Interface.OpenWorldPublish(World.Current);
-						}
-						else
-						{
-							CreatorService.Interface.PopupAlert(
-								"No world is currently open to publish."
-							);
-						}
-					},
+					Pressed = PublishCurrentWorld,
 				},
 				new MenuButtonItem()
 				{
@@ -899,6 +887,8 @@ public sealed partial class Menu : PanelContainer
 				DockMenuItem("Files", "FileBrowser", "folder"),
 				DockMenuItem("Assets", "AssetManager", "database"),
 				DockMenuItem("Output", "Output", "code"),
+				DockMenuItem("Problems", "Problems", "code"),
+				DockMenuItem("Debugger", "Debugger", "code"),
 				DockMenuItem("Terrain Editor", "Terrain Editor", "mountain"),
 				DockMenuItem("Forge AI", "Forge", "comments"),
 				DockMenuItem("Team Chat", "Team Chat", "users"),
@@ -981,13 +971,56 @@ public sealed partial class Menu : PanelContainer
 			]
 		);
 
-		_menuButtons = GetNode<Control>("Layout/MenuButtons");
-		_topRightLayout = GetNode<HBoxContainer>("Layout/Margin/Layout");
-		_topRightLayout.AddChild(new CreatorToolbarUserChip());
+		_menus.Add(
+			new() { Title = "Painter" },
+			[
+				new MenuButtonItem { Text = "Pixel painter...", Pressed = PixelPainter.Open },
+			]
+		);
+
+		// Keep the complete dock and development commands accessible under View and Tools.
+		void MergeCommands(string group, string destination)
+		{
+			var source = _menus.Keys.First(item => item.Title == group);
+			var target = _menus.Keys.First(item => item.Title == destination);
+			if (!source.DevOnly || Globals.IsInGDEditor)
+				_menus[target] = [.. _menus[target], new MenuSeperatorItem(), .. _menus[source]];
+			_menus.Remove(source);
+		}
+		MergeCommands("Dock", "View");
+		MergeCommands("Dev", "Tools");
+		_menuButtons = GetNode<Control>("Row/ScrollContainer/Layout/MenuButtons");
+		_topRightLayout = GetNode<HBoxContainer>("Row/ScrollContainer/Layout/Margin/Layout");
+		var publish = new Button
+		{
+			Text = "Publish",
+			Icon = GD.Load<Texture2D>("res://assets/textures/creator/lucide/upload.svg"),
+			ThemeTypeVariation = "CreatorPrimaryButton",
+			CustomMinimumSize = new(103, 28),
+			SizeFlagsVertical = SizeFlags.ShrinkCenter,
+		};
+		publish.Pressed += PublishCurrentWorld;
+		_topRightLayout.AddChild(publish);
+		var account = new CreatorToolbarUserChip { Compact = true };
+		_topRightLayout.AddChild(account);
+		_topRightLayout.GetNode<Menus.PlayOptionsMenu>("PlayOptions").AddAccountActions(account);
+		var title = GetNode<Label>("Row/ScrollContainer/Layout/Project");
+		GetNode<HBoxContainer>("Row").AddChild(new CreatorWindowControls(title));
+		void UpdateTitle(Control? current)
+		{
+			string project = CreatorService.CurrentSession?.Metadata.ProjectName ?? "";
+			string file = World.Current?.WorldFilePath?.GetFile() ?? "";
+			title.Text = current == null ? "" : string.Join("  /  ", new[] { project, file }.Where(x => x.Length > 0));
+			title.TooltipText = title.Text;
+			publish.Disabled = World.Current == null;
+		}
+		Tabs.Singleton.CurrentControlChanged += UpdateTitle;
+		TreeExiting += () => Tabs.Singleton.CurrentControlChanged -= UpdateTitle;
+		UpdateTitle(Tabs.Singleton.CurrentControl);
+		BuildDockRail();
 
 		_bvButton = _menuButtons.GetNode<MenuButton>("BV");
 		_bvMenu = _bvButton.GetPopup();
-
 		_bvMenu.IdPressed += OnBV;
 
 		foreach ((MenuButtonMenus mbtn, MenuItem[] items) in _menus)
@@ -997,6 +1030,7 @@ public sealed partial class Menu : PanelContainer
 			MenuButton btnRoot = new()
 			{
 				Text = mbtn.Title,
+				Alignment = HorizontalAlignment.Left,
 				Flat = false,
 				SwitchOnHover = true,
 				FocusMode = FocusModeEnum.All,
@@ -1081,6 +1115,10 @@ public sealed partial class Menu : PanelContainer
 			}
 
 			_menuButtons.AddChild(btnRoot);
+			btnRoot.Flat = true;
+			btnRoot.AddThemeColorOverride("font_color", new Color("A3A5AB"));
+			btnRoot.AddThemeFontSizeOverride("font_size", 12);
+			btnRoot.SizeFlagsVertical = SizeFlags.ShrinkCenter;
 			menu.AboutToPopup += () => RefreshCheckedItems(mbtn);
 		}
 
@@ -1096,6 +1134,159 @@ public sealed partial class Menu : PanelContainer
 	public override void _ExitTree()
 	{
 		CreatorBetaFeatures.FeatureChanged -= OnBetaFeatureChanged;
+	}
+
+	private static void PublishCurrentWorld()
+	{
+		if (World.Current is World world)
+			CreatorService.Interface.OpenWorldPublish(world);
+		else
+			CreatorService.Interface.PopupAlert("No world is currently open to publish.");
+	}
+
+	private void BuildDockRail()
+	{
+		var rail = GetNode<VBoxContainer>("../DockRail/Scroll/Actions");
+		rail.AddChild(new Control());
+		var workspace = rail.GetNode<Control>("../../..");
+		var market = new PanelContainer { Name = "Marketplace", Visible = false, ZIndex = 2 };
+		workspace.CallDeferred(Node.MethodName.AddChild, market);
+		var right = workspace.GetNode<Control>("Splitter/Right");
+		void FitMarket()
+		{
+			market.Position = new(48, 121);
+			market.Size = new((right.IsVisibleInTree() ? right.GlobalPosition.X - workspace.GlobalPosition.X : workspace.Size.X) - 48, workspace.Size.Y - 151);
+		}
+		right.ItemRectChanged += FitMarket;
+		workspace.Resized += FitMarket;
+		FitMarket();
+		var group = new ButtonGroup();
+		var choices = new Dictionary<string, Button>();
+		foreach (var (panel, icon, tooltip) in new[]
+		{
+			("Toolbox", "box", "Toolbox"),
+			("FileBrowser", "folder", "Project files"),
+			("Marketplace", "layers", "Expanded marketplace"),
+			("AssetManager", "package", "Asset manager"),
+			("Terrain Editor", "mountain", "Terrain"),
+			("Script", "file-code", "Script editor"),
+			("Forge", "sparkles", "Forge AI"),
+			("Team", "users", "Collaboration"),
+			("Settings", "settings", "Editor settings"),
+		})
+		{
+			bool dock = panel is not ("Settings" or "Team");
+			var button = new Button
+			{
+				Icon = GD.Load<Texture2D>($"res://assets/textures/creator/lucide/{icon}.svg"),
+				IconAlignment = HorizontalAlignment.Center, ThemeTypeVariation = "CreatorRailButton",
+				TooltipText = tooltip, ToggleMode = dock, ButtonGroup = dock ? group : null,
+				CustomMinimumSize = new Vector2(34, 34),
+				SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+			};
+			button.Pressed += () =>
+			{
+				if (panel == "Marketplace")
+				{
+					if (market.GetChildCount() == 0)
+					{
+						var layout = new VBoxContainer();
+						market.AddChild(layout);
+						var header = new HBoxContainer { CustomMinimumSize = new(0, 34) };
+						layout.AddChild(header);
+						header.AddChild(new Label { Text = "  Assets", ThemeTypeVariation = "CreatorDockHeaderLabel", SizeFlagsHorizontal = SizeFlags.ExpandFill });
+						var close = new Button { TooltipText = "Close marketplace", ThemeTypeVariation = "CreatorIconButton",
+							Icon = GD.Load<Texture2D>("res://assets/textures/creator/lucide/x.svg") };
+						close.Pressed += () => { market.Hide(); SyncRail(DockManager.Workspace); };
+						header.AddChild(close);
+						var browser = GD.Load<PackedScene>("res://scenes/creator/docks/toolbox/toolbox.tscn").Instantiate<Control>();
+						browser.GetNode<Toolbox>("Content").Expanded = true;
+						layout.AddChild(browser);
+					}
+					market.Visible = !market.Visible;
+					if (!market.Visible)
+						SyncRail(DockManager.Workspace);
+					return;
+				}
+				market.Hide();
+				if (panel == "Settings")
+					CreatorService.Interface.OpenSettings();
+				else if (panel == "Team")
+				{
+					var service = TeamCreate.TeamCreateService.Instance;
+					if (service == null)
+					{
+						service = new TeamCreate.TeamCreateService();
+						CreatorService.Interface.AddChild(service);
+					}
+					service.ShowSessionWindow();
+				}
+				else if (panel == "Forge")
+					DockManager.OpenPanel("Forge");
+				else if (panel is "Script" or "Terrain Editor")
+					DockManager.ApplyWorkspace(panel == "Script" ? "Script" : "Terrain");
+				else
+					DockManager.OpenPanel(panel);
+			};
+			rail.AddChild(button);
+			button.MouseEntered += () =>
+			{
+				if (workspace.GetNodeOrNull("RailHint") != null) return;
+				var hint = new Label
+				{
+					Name = "RailHint", Text = tooltip, MouseFilter = MouseFilterEnum.Ignore,
+					ZIndex = 20, ThemeTypeVariation = "CreatorViewportLabel",
+					Position = new(52, button.GlobalPosition.Y - workspace.GlobalPosition.Y + 4),
+				};
+				workspace.AddChild(hint);
+				button.TooltipText = "";
+				void RemoveHint()
+				{
+					button.MouseExited -= RemoveHint;
+					button.Pressed -= RemoveHint;
+					button.TooltipText = tooltip;
+					if (IsInstanceValid(hint)) hint.QueueFree();
+				}
+				button.MouseExited += RemoveHint;
+				button.Pressed += RemoveHint;
+			};
+			choices[panel] = button;
+			button.Draw += () =>
+			{
+				if (button.ButtonPressed)
+					button.DrawRect(new Rect2(-6, 5, 2, 24), new Color("B8C9E2"));
+			};
+		}
+		void SyncRail(string workspace)
+		{
+			market.Hide();
+			string active = workspace switch
+			{
+				"Script" => "Script",
+				"Terrain" => "Terrain Editor",
+				"Forge AI" => "Forge",
+				_ => DockManager.IsPanelActive("FileBrowser") ? "FileBrowser"
+					: DockManager.IsPanelActive("AssetManager") ? "AssetManager" : "Toolbox",
+			};
+			foreach ((string id, Button button) in choices)
+				if (button.ToggleMode)
+					button.SetPressedNoSignal(id == active);
+		}
+		void OnPanelOpened(string id)
+		{
+			market.Hide();
+			if (choices.TryGetValue(id, out var selected) && selected.ToggleMode)
+				selected.SetPressedNoSignal(true);
+		}
+		DockManager.PanelOpened += OnPanelOpened;
+		DockManager.WorkspaceChanged += SyncRail;
+		TreeExiting += () =>
+		{
+			DockManager.PanelOpened -= OnPanelOpened;
+			DockManager.WorkspaceChanged -= SyncRail;
+		};
+		Callable.From(() => SyncRail(DockManager.Workspace)).CallDeferred();
+		SyncRail(DockManager.Workspace);
 	}
 
 	private void OnBetaFeatureChanged(string flag, bool enabled)

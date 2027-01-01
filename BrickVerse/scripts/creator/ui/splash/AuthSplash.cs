@@ -52,6 +52,9 @@ public partial class AuthSplash : Panel
 		_termsButton ??= GetNode<Button>("Card/Layout/Left/Legal/Terms");
 		_privacyButton ??= GetNode<Button>("Card/Layout/Left/Legal/Privacy");
 		_qrCode ??= GetNode<TextureRect>("Card/Layout/Right/Content/QrPanel/Qr");
+		_qrCode.TextureFilter = TextureFilterEnum.Nearest;
+		_qrCode.GetParent<Control>().Resized += FitQr;
+		_qrCode.GetNode<Control>("BrandBacking").Hide();
 		_deviceCode ??= GetNode<Button>("Card/Layout/Right/Content/QrPanel/Code");
 		_status ??= GetNode<Label>("Card/Layout/Right/Content/Status");
 		_card = GetNode<Panel>("Card");
@@ -128,6 +131,8 @@ public partial class AuthSplash : Panel
 			if (result != Error.Ok)
 				throw new InvalidOperationException($"Could not decode QR image ({result}).");
 			_qrCode.Texture = ImageTexture.CreateFromImage(image);
+			_qrCode.GetNode<Control>("BrandBacking").Show();
+			FitQr();
 			_status.Text = "Waiting for approval on your signed-in device";
 		}
 		catch (Exception error)
@@ -187,11 +192,26 @@ public partial class AuthSplash : Panel
 		_status.Text = "Could not open your browser. Please try again.";
 	}
 
+	private void FitQr()
+	{
+		Vector2 bounds = _qrCode.GetParent<Control>().Size;
+		float area = Mathf.Floor(bounds.Y * 0.73f);
+		float edge = Mathf.Floor(Mathf.Min(bounds.X - 24, area - 20));
+		if (edge < 1) return;
+		_qrCode.Size = Vector2.One * edge;
+		_qrCode.Position = ((new Vector2(bounds.X, area) - _qrCode.Size) / 2).Floor();
+		var badge = _qrCode.GetNode<Control>("BrandBacking");
+		badge.Size = Vector2.One * Mathf.Floor(edge * 0.16f);
+		badge.Position = ((_qrCode.Size - badge.Size) / 2).Floor();
+	}
+
 	private void UpdateResponsiveLayout()
 	{
 		float width = GetViewportRect().Size.X;
 		float height = GetViewportRect().Size.Y;
 		bool stacked = width < 900f;
+		_right.Visible = height >= (stacked ? 740f : 560f);
+		CallDeferred(MethodName.FitQr);
 
 		_layout.Vertical = stacked;
 		_layout.AddThemeConstantOverride("separation", stacked ? 18 : 38);
@@ -207,7 +227,7 @@ public partial class AuthSplash : Panel
 			? Control.SizeFlags.ExpandFill
 			: Control.SizeFlags.ShrinkCenter;
 
-		if (stacked)
+		if (stacked || !_right.Visible)
 		{
 			float horizontalMargin = width < 620f ? 12f : 28f;
 			float verticalMargin = height < 760f ? 12f : 24f;

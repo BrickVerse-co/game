@@ -918,7 +918,8 @@ public partial class Instance : NetworkedObject
 		IsHidden = IsDescendantOfClass<HiddenBase>();
 
 #if CREATOR
-		Explorer.Singleton?.Insert(this);
+		if (Root?.SessionType == World.SessionTypeEnum.Creator)
+			Explorer.Singleton?.Insert(this);
 #endif
 		base.EnterTree();
 	}

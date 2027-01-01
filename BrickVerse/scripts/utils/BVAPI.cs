@@ -183,6 +183,7 @@ public static class BVAPI
 			UniverseId = worldInfo.Universe.Id,
 			WorldId = worldInfo.World.Id,
 			Platform = platform,
+			ServerId = req.ServerId,
 		};
 		string requestJson = JsonSerializer.Serialize(
 			joinRequest,
@@ -480,7 +481,7 @@ public static class BVAPI
 		return [.. media];
 	}
 
-	private static Task<APIV3WorldRoot> GetWorldRootFromID(long placeID)
+	internal static Task<APIV3WorldRoot> GetWorldRootFromID(long placeID)
 	{
 		return _client.GetFromJsonAsync(
 			Globals.ApiEndpoint.PathJoin("/v3/world/" + placeID.ToString()),

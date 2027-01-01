@@ -157,10 +157,11 @@ public sealed partial class Ribbon : Control
 		);
 		AddTaskAction("Particles", "play-filled", ParticleEditorWindow.Open);
 		AddTaskAction("Input", "keyboard", CreatorService.Interface.OpenInputManager);
-		NormalizeRibbonIcons(_taskTabs);
+
 		PopulateShapesMenu(shapesButton);
 		AddModelTools(model);
 		AddUITools(ui);
+
 
 		StyleBoxFlat colorPreview = (StyleBoxFlat)
 			colorButton.GetNode<Panel>("Preview").GetThemeStylebox("panel");
@@ -237,7 +238,7 @@ public sealed partial class Ribbon : Control
 		forgeButton.Pressed += () => DockManager.OpenPanel("Forge");
 		terrainButton.Pressed += () =>
 		{
-			DockManager.OpenPanel("Terrain Editor");
+			DockManager.ApplyWorkspace("Terrain");
 			World.Current?.Container?.GrabFocus();
 		};
 		animatorButton.Pressed += CreatorService.Interface.OpenAnimationEditor;
@@ -246,6 +247,7 @@ public sealed partial class Ribbon : Control
 		Tabs.Singleton.CurrentControlChanged += OnCurrentControlChanged;
 		OnCurrentControlChanged(Tabs.Singleton.CurrentControl);
 
+		ConfigureToolbar(home, model, shapesButton, terrainButton, forgeButton, toolboxButton);
 		_ribbonGroup.Pressed += OnRibbonChanged;
 		_selectButton.Toggled += pressed =>
 		{
@@ -281,10 +283,12 @@ public sealed partial class Ribbon : Control
 		_lastSelectionSignature = signature;
 		if (selected.Length == 0)
 			return;
-		_taskTabs.CurrentTab =
-			selected.Any(instance => instance is UIField) ? 2
-			: selected.Any(instance => instance is BrickVerse.Datamodel.Script) ? 3
-			: 1;
+		if (selected.Any(instance => instance is UIField))
+			_taskTabs.CurrentTab = 2;
+		else if (selected.Any(instance => instance is BrickVerse.Datamodel.Script))
+			_taskTabs.CurrentTab = 3;
+		else if (_taskTabs.CurrentTab is 2 or 3)
+			_taskTabs.CurrentTab = 0;
 	}
 
 	private void FormatActiveDocument() => ActiveTextEditor()?.EditorRoot.FormatDocument();
@@ -858,39 +862,8 @@ public sealed partial class Ribbon : Control
 		string iconPath = $"res://assets/textures/creator/ribbon/{icon}.svg";
 		if (!ResourceLoader.Exists(iconPath))
 			iconPath = "res://assets/textures/creator/ribbon/effects.svg";
-		Button button = new()
-		{
-			TooltipText = tooltip,
-			CustomMinimumSize = new Vector2(Mathf.Max(60, text.Length * 7 + 14), 54),
-			FocusMode = FocusModeEnum.None,
-			ClipContents = true,
-		};
-		TextureRect iconView = new()
-		{
-			Texture = GD.Load<Texture2D>(iconPath),
-			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-			MouseFilter = Control.MouseFilterEnum.Ignore,
-			Modulate = new Color("0097ff"),
-		};
-		iconView.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		iconView.OffsetTop = 5;
-		iconView.OffsetBottom = -22;
-		Label label = new()
-		{
-			Text = text,
-			HorizontalAlignment = HorizontalAlignment.Center,
-			VerticalAlignment = VerticalAlignment.Center,
-			MouseFilter = Control.MouseFilterEnum.Ignore,
-			TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-		};
-		label.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
-		label.OffsetLeft = 2;
-		label.OffsetTop = -20;
-		label.OffsetRight = -2;
-		label.OffsetBottom = -2;
-		button.AddChild(iconView);
-		button.AddChild(label);
+		Button button = CreateAction(text, GD.Load<Texture2D>(iconPath));
+		button.TooltipText = tooltip;
 		parent.AddChild(button);
 		configure(button);
 	}
@@ -1109,63 +1082,100 @@ public sealed partial class Ribbon : Control
 		string iconPath = $"res://assets/textures/ui-icons/{icon}.svg";
 		if (!ResourceLoader.Exists(iconPath))
 			iconPath = "res://assets/textures/ui-icons/tools.svg";
-		Button button = new()
-		{
-			Name = label.Replace(" ", ""),
-			CustomMinimumSize = new Vector2(Mathf.Max(62, label.Length * 7 + 12), 54),
-			TooltipText = label,
-			FocusMode = Control.FocusModeEnum.None,
-		};
-		TextureRect iconView = new()
-		{
-			Name = "Icon",
-			Texture = GD.Load<Texture2D>(iconPath),
-			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-			MouseFilter = Control.MouseFilterEnum.Ignore,
-			Modulate = new Color("0097ff"),
-		};
-		Label caption = new()
-		{
-			Name = "Label",
-			Text = label,
-			HorizontalAlignment = HorizontalAlignment.Center,
-			VerticalAlignment = VerticalAlignment.Center,
-			MouseFilter = Control.MouseFilterEnum.Ignore,
-			TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-		};
-		button.AddChild(iconView);
-		button.AddChild(caption);
-		caption.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
-		caption.OffsetLeft = 2;
-		caption.OffsetTop = -20;
-		caption.OffsetRight = -2;
-		caption.OffsetBottom = -2;
+		Button button = CreateAction(label, GD.Load<Texture2D>(iconPath));
+		button.Name = label.Replace(" ", "");
 		button.Pressed += action;
 		_quickActions.AddChild(button);
 		return button;
 	}
 
-	private static void NormalizeRibbonIcons(Control root)
+	private static Button CreateAction(string text, Texture2D icon) => new()
 	{
-		foreach (Node node in root.FindChildren("*", nameof(Button), recursive: true, owned: false))
-		{
-			if (
-				node is not Button button
-				|| button.GetNodeOrNull<TextureRect>("Icon") is not TextureRect icon
-			)
-				continue;
+		Text = text,
+		Icon = icon,
+		TooltipText = text,
+		CustomMinimumSize = new Vector2(0, 34),
+		SizeFlagsVertical = SizeFlags.ShrinkCenter,
+	};
 
-			button.ClipContents = true;
-			icon.CustomMinimumSize = Vector2.Zero;
-			icon.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-			icon.OffsetLeft = 0;
-			icon.OffsetTop = 5;
-			icon.OffsetRight = 0;
-			icon.OffsetBottom = -22;
-			icon.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
-			icon.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
-			icon.MouseFilter = Control.MouseFilterEnum.Ignore;
+	private void ConfigureToolbar(
+		HBoxContainer home, HBoxContainer model, Button shapes, Button terrain, Button forge, Button toolbox
+	)
+	{
+		// Keep the original buttons, including their groups, popup anchors and signal handlers.
+		var paint = model.GetNode<Button>("Paint");
+		var script = home.GetNode<Button>("Script");
+		foreach (Button button in new[] { shapes, paint, terrain, forge, toolbox })
+			button.Reparent(home, false);
+		foreach (string name in new[] { "Part", "GUI", "Import" })
+			home.GetNode<Button>(name).Reparent(_quickActions, false);
+		toolbox.Reparent(_quickActions, false);
+		home.MoveChild(script, forge.GetIndex() - 1);
+
+		_taskTabs.TabsVisible = false;
+		_taskTabs.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		var actions = new HBoxContainer { Name = "WorkspaceActions" };
+		actions.AddThemeConstantOverride("separation", 6);
+		GetNode<BoxContainer>("Layout").AddChild(actions);
+		void ActionButton(string icon, string hint, Action pressed)
+		{
+			var button = new Button
+			{
+				TooltipText = hint, ThemeTypeVariation = "CreatorIconButton",
+				Icon = GD.Load<Texture2D>($"res://assets/textures/creator/lucide/{icon}.svg"),
+				IconAlignment = HorizontalAlignment.Center, CustomMinimumSize = new(30, 30),
+				SizeFlagsVertical = SizeFlags.ShrinkCenter,
+			};
+			button.Pressed += pressed;
+			actions.AddChild(button);
+		}
+		ActionButton("undo-2", "Undo", CreatorService.Undo);
+		ActionButton("redo-2", "Redo", CreatorService.Redo);
+		actions.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+		foreach (var side in new[] { "left", "bottom", "right" })
+			ActionButton("panel-" + side, $"Toggle {side} dock", () =>
+			{
+				if (BrickVerse.Creator.UI.Layout.CollapsiblePanel.Registry.TryGetValue(side + "_dock", out var panel))
+					panel.Toggle();
+			});
+		ActionButton("settings", "Editor settings", () => CreatorService.Interface.OpenSettings());
+		home.AddThemeConstantOverride("separation", 5);
+		foreach (var divider in new[] { home.GetNode<VSeparator>("Separator"), home.GetNode<VSeparator>("Separator3") })
+		{
+			divider.Show();
+			divider.CustomMinimumSize = new(8, 30);
+			divider.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+			divider.AddThemeStyleboxOverride("separator", new StyleBoxLine { Vertical = true, Color = new Color("303136"), Thickness = 1 });
+		}
+
+		home.GetNode<Control>("Snapping").SizeFlagsVertical = SizeFlags.ShrinkCenter;
+
+		foreach (Button button in _taskTabs.FindChildren("*", nameof(Button), true, false).OfType<Button>())
+		{
+			if (button.GetNodeOrNull<Label>("Label") is not Label label)
+				continue;
+			button.Text = label.Text;
+			label.Hide();
+			if (button.GetNodeOrNull<TextureRect>("Icon") is TextureRect icon)
+			{
+				button.Icon = icon.Texture;
+				icon.Hide();
+			}
+			button.CustomMinimumSize = new Vector2(0, 34);
+			if (button.GetParent() == home)
+			{
+				button.AddThemeConstantOverride("icon_max_width", 16);
+				button.AddThemeConstantOverride("h_separation", 5);
+				button.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
+				button.AddThemeStyleboxOverride("pressed", GetThemeStylebox("pressed", "Button"));
+				button.Flat = false;
+				button.AddThemeColorOverride("font_color", new Color("A3A5AB"));
+				button.CustomMinimumSize = new Vector2(
+					button is RibbonToolButton && button != paint ? 68 : 79, 34
+				);
+				button.AddThemeFontSizeOverride("font_size", button is RibbonToolButton ? 11 : 12);
+			}
+			button.SizeFlagsVertical = SizeFlags.ShrinkCenter;
 		}
 	}
 
@@ -1239,6 +1249,8 @@ public sealed partial class Ribbon : Control
 		_showingCodeActions = control is TextEditor.TextEditorContainer;
 		if (_showingCodeActions)
 			_taskTabs.CurrentTab = 3;
+		else if (_taskTabs.CurrentTab == 3)
+			_taskTabs.CurrentTab = 0;
 	}
 
 	private void PopulateShapesMenu(Button button)

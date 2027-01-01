@@ -178,6 +178,8 @@ public partial class MobileUI : Control
 		}
 	}
 
+	private bool _startingMenu;
+
 	private void OnUserAuthenticated(APIV3AuthMeUser me)
 	{
 		if (_disposed || !IsInstanceValid(this))
@@ -186,6 +188,29 @@ public partial class MobileUI : Control
 		if (NewUserSplash != null && IsInstanceValid(NewUserSplash))
 		{
 			NewUserSplash.Visible = false;
+		}
+		if (BrickVerse.Formats.ClientExportRuntime.HasMenu)
+		{
+			if (_startingMenu) return;
+			_startingMenu = true;
+			Callable.From(() =>
+			{
+				if (!_disposed && Globals.Singleton.SwitchEntry(Globals.AppEntryEnum.Client) is ClientEntry client)
+					client.Entry(new ClientEntry.ClientEntryData { ReturnToAppShell = true });
+			}).CallDeferred();
+			return;
+		}
+		if (BrickVerse.Formats.ClientExportRuntime.LoginWorldId > 0 && !_startingMenu)
+		{
+			_startingMenu = true;
+			Callable.From(() =>
+			{
+				if (_disposed) return;
+				long world = BrickVerse.Formats.ClientExportRuntime.LoginWorldId;
+				BrickVerse.Formats.ClientExportRuntime.LoginWorldId = 0;
+				LaunchGame(world);
+			}).CallDeferred();
+			return;
 		}
 		if (CurrentViewNode == null)
 			SwitchTo(MobileViewEnum.Home);
@@ -295,6 +320,11 @@ public partial class MobileUI : Control
 			BV.PrintErr("World join failed: ", ex);
 			if (!_disposed && IsInstanceValid(this))
 				OS.Alert(ex.Message, "World join failed");
+			if (!_disposed && BrickVerse.Formats.ClientExportRuntime.LoginGameName != null)
+			{
+				_startingMenu = false;
+				SwitchTo(MobileViewEnum.Home);
+			}
 		}
 
 		if (!_disposed && IsInstanceValid(LoadingScreen))

@@ -189,7 +189,7 @@ public sealed partial class Player : NPC
 		internal set
 		{
 			_userID = value;
-			if (!string.IsNullOrEmpty(_userID))
+			if (!string.IsNullOrEmpty(_userID) && Root?.Entry?.IsEmbeddedTest != true)
 			{
 				FetchUserInfo();
 			}

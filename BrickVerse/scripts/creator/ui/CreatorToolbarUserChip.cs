@@ -20,6 +20,7 @@ public sealed partial class CreatorToolbarUserChip : HBoxContainer
 
 	private readonly SystemNetHttp.HttpClient _http = new();
 
+	public bool Compact { get; init; }
 	private TextureRect _avatar = null!;
 	private TextureRect _badge = null!;
 	private MenuButton _usernameMenu = null!;
@@ -43,6 +44,19 @@ public sealed partial class CreatorToolbarUserChip : HBoxContainer
 		base._ExitTree();
 	}
 
+	public void AddLauncherActions(params (string Label, System.Action Action)[] actions)
+	{
+		var menu = _usernameMenu.GetPopup();
+		menu.AddSeparator();
+		for (int i = 0; i < actions.Length; i++)
+			menu.AddItem(actions[i].Label, 100 + i);
+		menu.IdPressed += id =>
+		{
+			if (id >= 100 && id < 100 + actions.Length)
+				actions[id - 100].Action();
+		};
+	}
+
 	private void CreateUi()
 	{
 		CustomMinimumSize = new(0, AvatarSize);
@@ -55,7 +69,7 @@ public sealed partial class CreatorToolbarUserChip : HBoxContainer
 			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 			TooltipText = "Account options",
 		};
-		_usernameMenu.AddThemeFontSizeOverride("font_size", 13);
+		_usernameMenu.AddThemeFontSizeOverride("font_size", 12);
 		_usernameMenu.CustomMinimumSize = new(0, AvatarSize);
 
 		PopupMenu menu = _usernameMenu.GetPopup();
@@ -93,7 +107,17 @@ public sealed partial class CreatorToolbarUserChip : HBoxContainer
 		};
 
 		AddChild(_badge);
-		AddChild(_avatar);
+		if (Compact)
+		{
+			_usernameMenu.CustomMinimumSize = new(AvatarSize, AvatarSize);
+			_avatar.MouseFilter = MouseFilterEnum.Ignore;
+			_usernameMenu.AddChild(_avatar);
+			_avatar.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		}
+		else
+		{
+			AddChild(_avatar);
+		}
 		AddChild(_usernameMenu);
 	}
 
@@ -128,7 +152,7 @@ public sealed partial class CreatorToolbarUserChip : HBoxContainer
 		OpenIdUserInfoResponse? openId = CreatorAPI.CurrentUserInfo;
 
 		string username = ResolveUsername(identity, openId);
-		_usernameMenu.Text = username;
+		_usernameMenu.Text = Compact ? "" : username;
 		_usernameMenu.TooltipText = username;
 		TooltipText = username;
 		UpdateMenuState();
@@ -345,7 +369,7 @@ public sealed partial class CreatorToolbarUserChip : HBoxContainer
 		return Globals.ApiEndpoint.PathJoin(url);
 	}
 
-	private static ShaderMaterial CreateCircleMaskMaterial()
+	internal static ShaderMaterial CreateCircleMaskMaterial()
 	{
 		Shader shader = new()
 		{
@@ -355,11 +379,8 @@ shader_type canvas_item;
 void fragment() {
 	vec2 centered = UV - vec2(0.5);
 	float dist = length(centered * 2.0);
-	if (dist > 1.0) {
-		COLOR = vec4(0.0);
-	} else {
-		COLOR = texture(TEXTURE, UV) * COLOR;
-	}
+	float coverage = 1.0 - smoothstep(0.92, 1.0, dist);
+	COLOR = vec4(mix(vec3(0.19, 0.20, 0.23), COLOR.rgb, COLOR.a), coverage);
 }
 """,
 		};

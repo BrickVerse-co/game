@@ -6,6 +6,7 @@ using System;
 using System.IO;
 using BrickVerse.Creator.Managers;
 using BrickVerse.Creator.UI.Splashes;
+using BrickVerse.Datamodel;
 using BrickVerse.Datamodel.Creator;
 using BrickVerse.Shared;
 using BrickVerse.Utils;
@@ -17,7 +18,7 @@ public partial class NewProjectWizard : Control
 {
 	public const string TemplatesCardPath =
 		"res://scenes/creator/wizard/new_project/component/template_place_card.tscn";
-	public const string DefaultProjectName = "MyProject";
+	public const string DefaultProjectName = "Untitled Place";
 	public bool ReturnToSplash = false;
 
 	[Export]
@@ -42,7 +43,6 @@ public partial class NewProjectWizard : Control
 	private BaseButton _gitCheckBtn = null!;
 	private ButtonGroup _templateBtnGroup = new();
 	private string _targetTemplatePath = "";
-	private string _oldNameText = "";
 	private bool _isSanitizing = false;
 
 	public static NewProjectWizard Singleton { get; private set; } = null!;
@@ -54,13 +54,31 @@ public partial class NewProjectWizard : Control
 
 	public override void _Ready()
 	{
+		Resized += ResizeDialog;
+		ResizeDialog();
 		_backBtn.Pressed += Back;
+		_projectNameEdit.TextSubmitted += _ => CreateSubmit();
 		_pathBrowseBtn.Pressed += BrowsePath;
 		_createBtn.Pressed += CreateSubmit;
 		_templateBtnGroup.Pressed += OnTemplateBtnPressed;
 		_projectNameEdit.TextChanged += OnNameEditTextChanged;
-		CreateTemplateCard("").ButtonPressed = true;
-		ListTemplates();
+		foreach (string path in TemplatePlaceCard.Templates())
+			CreateTemplateCard(path);
+		_templateBtnGroup.GetButtons()[0].ButtonPressed = true;
+	}
+
+	private void ResizeDialog()
+	{
+		var dialog = GetNode<Control>("Dialog");
+		dialog.Size = new(Mathf.Min(920, Size.X - 32), Mathf.Min(670, Size.Y - 32));
+		dialog.Position = (Size - dialog.Size) / 2;
+		var fields = GetNode<VBoxContainer>("Dialog/Fields");
+		var templates = fields.GetNode<Control>("Templates");
+		templates.CustomMinimumSize = new(0, Size.Y >= 700 ? 134 : 76);
+		templates.SizeFlagsVertical = SizeFlags.Fill;
+		fields.GetNode<Control>("Info").Visible = Size.Y >= 650;
+		fields.GetNode<Control>("Hint").Visible = Size.Y >= 530;
+		fields.AddThemeConstantOverride("separation", Size.Y >= 700 ? 8 : 4);
 	}
 
 	private void OnNameEditTextChanged(string newText)
@@ -79,12 +97,7 @@ public partial class NewProjectWizard : Control
 			_isSanitizing = false;
 		}
 
-		if (_projectPathEdit.Text.EndsWith(_oldNameText))
-		{
-			_projectPathEdit.Text = _projectPathEdit.Text.GetBaseDir().PathJoin(cleansedName);
-		}
 
-		_oldNameText = cleansedName;
 	}
 
 	private void OnTemplateBtnPressed(BaseButton button)
@@ -95,36 +108,36 @@ public partial class NewProjectWizard : Control
 		}
 	}
 
-	private void ListTemplates()
-	{
-		foreach (string p in ProjectManager.GetProjectTemplatePaths())
-		{
-			CreateTemplateCard(p);
-		}
-	}
-
 	private TemplatePlaceCard CreateTemplateCard(string p)
 	{
 		TemplatePlaceCard card = Globals.CreateInstanceFromScene<TemplatePlaceCard>(
 			TemplatesCardPath
 		);
-		card.TemplateFolderPath = p;
+		card.Configure(p, false);
 		card.ButtonGroup = _templateBtnGroup;
 		_templatesContainer.AddChild(card);
 
 		return card;
 	}
 
-	public void Open()
+	public void Open(string? template = null)
 	{
+		if (template != null)
+		{
+			foreach (TemplatePlaceCard card in _templatesContainer.GetChildren())
+			{
+				if (card.TemplateFolderPath != template)
+					continue;
+				card.ButtonPressed = true;
+				_targetTemplatePath = template;
+				break;
+			}
+		}
 		Visible = true;
-		_oldNameText = DefaultProjectName;
+		ResizeDialog();
+		_projectNameEdit.GrabFocus();
 		_projectNameEdit.Text = DefaultProjectName;
-		_projectPathEdit.Text = Path.Join(
-				CreatorService.DefaultProjectsAbsolutePath,
-				DefaultProjectName
-			)
-			.SanitizePath();
+		_projectPathEdit.Text = CreatorService.DefaultProjectsAbsolutePath.SanitizePath();
 	}
 
 	public void Back()
@@ -144,10 +157,14 @@ public partial class NewProjectWizard : Control
 
 	private async void CreateSubmit()
 	{
+		if (_createBtn.Disabled)
+			return;
+		_createBtn.Disabled = true;
+		_backBtn.Disabled = true;
 		try
 		{
 			string projName = _projectNameEdit.Text;
-			string projPath = _projectPathEdit.Text;
+			string projPath = _projectPathEdit.Text.Trim();
 			bool useGit = _gitCheckBtn.ButtonPressed;
 
 			if (string.IsNullOrWhiteSpace(projName))
@@ -156,7 +173,7 @@ public partial class NewProjectWizard : Control
 				return;
 			}
 
-			if (projName != projName.SanitizeFileName())
+			if (projName is "." or ".." || projName != projName.SanitizeFileName() || Path.GetFileName(projName) != projName)
 			{
 				CreatorService.Interface.PopupAlert("Project name contains invalid characters");
 				return;
@@ -168,6 +185,7 @@ public partial class NewProjectWizard : Control
 				return;
 			}
 
+			projPath = Path.Join(projPath, projName);
 			if (!Directory.Exists(projPath))
 			{
 				Directory.CreateDirectory(projPath);
@@ -185,9 +203,10 @@ public partial class NewProjectWizard : Control
 			}
 			try
 			{
-				if (string.IsNullOrEmpty(_targetTemplatePath))
+				if (!_targetTemplatePath.StartsWith("res://"))
 				{
 					await ProjectManager.NewProject(projPath, new() { ProjectName = projName });
+					PopulateStarterWorld();
 				}
 				else
 				{
@@ -202,6 +221,7 @@ public partial class NewProjectWizard : Control
 			{
 				BV.PrintErr(ex);
 				CreatorService.Interface.PopupAlert(ex.Message, "Project create failed");
+				return;
 			}
 
 			if (useGit)
@@ -222,8 +242,39 @@ public partial class NewProjectWizard : Control
 		{
 			BV.PrintErr(ex);
 			CreatorService.Interface.PopupAlert("Failed to create new project");
+			return;
+		}
+		finally
+		{
+			_createBtn.Disabled = false;
+			_backBtn.Disabled = false;
+		}
+		if (ReturnToSplash)
+		{
+			ReturnToSplash = false;
+			StartupSplash.Singleton.Close();
 		}
 		Close();
+	}
+
+	private void PopulateStarterWorld()
+	{
+		if (World.Current is not World world || string.IsNullOrEmpty(_targetTemplatePath))
+			return;
+		if (_targetTemplatePath == TemplatePlaceCard.Terrain)
+		{
+			world.Terrain.FillBlock(new Vector3(0, -4, 0), new Vector3(96, 8, 96));
+			world.Terrain.FillBall(new Vector3(-22, 0, 14), 16);
+			world.Terrain.FillBall(new Vector3(22, 0, -14), 12);
+		}
+		else if (_targetTemplatePath == TemplatePlaceCard.Sandbox)
+		{
+			var script = world.New<ServerScript>();
+			script.Name = "Sandbox";
+			script.Source = "print(\"Sandbox ready\")";
+			script.Parent = world.ScriptService;
+		}
+		CreatorService.SaveCurrentFile();
 	}
 
 	private void BrowsePath()
@@ -241,6 +292,8 @@ public partial class NewProjectWizard : Control
 
 	private void OnPathBrowsed(string[] paths)
 	{
+		if (paths.Length == 0)
+			return;
 		string path = paths[0];
 
 		if (string.IsNullOrWhiteSpace(path))
@@ -248,29 +301,6 @@ public partial class NewProjectWizard : Control
 			return;
 		}
 
-		SetCurrentPath(paths[0]);
-	}
-
-	private void SetCurrentPath(string path)
-	{
-		string oldName = _projectPathEdit.Text.GetFile();
-
-		if (Directory.Exists(path))
-		{
-			if (
-				new DirectoryInfo(path).Name != DefaultProjectName
-					&& Directory.GetFiles(path).Length != 0
-				|| Directory.GetDirectories(path).Length != 0
-			)
-			{
-				path = path.PathJoin(_projectNameEdit.Text);
-			}
-		}
 		_projectPathEdit.Text = path;
-
-		if (oldName == _projectNameEdit.Text)
-		{
-			_projectNameEdit.Text = path.GetFile();
-		}
 	}
 }

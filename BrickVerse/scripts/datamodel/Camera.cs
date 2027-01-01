@@ -461,6 +461,8 @@ public sealed partial class Camera : Dynamic
 
 	public override void PreDelete()
 	{
+		Root.Input?.GameFocused.Disconnect(OnGameFocused);
+		Root.Input?.GameUnfocused.Disconnect(OnGameUnfocused);
 		_inputHelper.GodotUnhandledInputEvent -= OnInput;
 		_inputHelper.GodotInputEvent -= OnInputEarly;
 		_inputHelper.QueueFree();
@@ -715,6 +717,8 @@ public sealed partial class Camera : Dynamic
 
 	private void OnGameUnfocused()
 	{
+		if (_isMouseCaptured)
+			HandleFreeCam(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = false });
 		if (_turning)
 		{
 			StopTurning();
@@ -788,34 +792,13 @@ public sealed partial class Camera : Dynamic
 		if (Mode == CameraModeEnum.Scripted)
 			return;
 
+		if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right })
+			return;
+
 		if (Mode == CameraModeEnum.Free)
 		{
 			HandleFreeCam(@event);
 			return;
-		}
-
-		if (@event is InputEventMouseButton btnEvent)
-		{
-			if (btnEvent.ButtonIndex == MouseButton.Right && !(IsFirstPerson || CtrlLocked))
-			{
-				if (AlwaysLocked)
-					return;
-				if (btnEvent.Pressed)
-				{
-					if (!Root.Input.CursorLocked)
-					{
-						StartTurning();
-						Root.Input.CursorLocked = true;
-						Root.Input.CursorVisible = false;
-					}
-				}
-				else if (_turning)
-				{
-					StopTurning();
-					Root.Input.CursorLocked = false;
-					Root.Input.CursorVisible = true;
-				}
-			}
 		}
 
 		// Toggle first person
@@ -842,6 +825,29 @@ public sealed partial class Camera : Dynamic
 	{
 		if (Root.Environment.CurrentCamera != this)
 			return;
+		// Track the entire drag before GUI controls consume pointer events.
+		if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right } right)
+		{
+			if (right.Pressed && !Root.Input.TryFocusCamera())
+				return;
+
+			if (Mode == CameraModeEnum.Free)
+			{
+				if (right.Pressed || _isMouseCaptured)
+					HandleFreeCam(right);
+			}
+			else if (Mode == CameraModeEnum.Follow && !IsFirstPerson && !CtrlLocked && !AlwaysLocked)
+			{
+				if (right.Pressed && !Root.Input.CursorLocked)
+				{
+					StartTurning();
+					Root.Input.CursorVisible = false;
+				}
+				else if (!right.Pressed && _turning)
+					StopTurning();
+			}
+			return;
+		}
 		if (!Root.Input.IsGameFocused)
 			return;
 

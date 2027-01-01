@@ -16,12 +16,10 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme = ExtResource("1_istb8")
 current_tab = 0
 tabs_position = 0
 theme_override_constants/side_margin = 0
-theme_override_styles/panel = SubResource("StyleBoxEmpty_byekl")
-theme_override_styles/tabbar_background = SubResource("StyleBoxEmpty_1f7jh")
+theme_type_variation = &"CreatorDockTabs"
 script = ExtResource("1_qnycq")
 
 [node name="Properties" type="VBoxContainer" parent="." unique_id=1188109505]
@@ -30,10 +28,42 @@ theme_override_constants/separation = 4
 metadata/_tab_index = 0
 
 [node name="Search" type="LineEdit" parent="Properties"]
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
-placeholder_text = "Filter properties…"
+placeholder_text = "Filter properties"
 clear_button_enabled = true
+
+[node name="Selection" type="PanelContainer" parent="Properties"]
+layout_mode = 2
+theme_type_variation = &"CreatorInspectorSummary"
+custom_minimum_size = Vector2(0, 35)
+visible = false
+
+[node name="Row" type="HBoxContainer" parent="Properties/Selection"]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="Icon" type="TextureRect" parent="Properties/Selection/Row"]
+layout_mode = 2
+custom_minimum_size = Vector2(16, 16)
+size_flags_vertical = 4
+expand_mode = 1
+modulate = Color(0.72157, 0.78824, 0.88627, 1)
+
+[node name="Info" type="VBoxContainer" parent="Properties/Selection/Row"]
+size_flags_horizontal = 3
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Name" type="Label" parent="Properties/Selection/Row/Info"]
+layout_mode = 2
+theme_type_variation = &"CreatorInspectorLabel"
+text_overrun_behavior = 3
+
+[node name="Type" type="Label" parent="Properties/Selection/Row/Info"]
+layout_mode = 2
+theme_type_variation = &"CreatorMutedLabel"
+theme_override_font_sizes/font_size = 10
 
 [node name="FilterStatus" type="Label" parent="Properties"]
 visible = false
@@ -56,9 +86,9 @@ theme_override_styles/panel = SubResource("StyleBoxEmpty_byekl")
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/margin_left = 10
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_right = 10
+theme_override_constants/margin_left = 2
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 2
 theme_override_constants/margin_bottom = 10
 
 [node name="Container" type="VBoxContainer" parent="Properties/Scroll/Margin" unique_id=1965013980]
@@ -66,8 +96,12 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 mouse_filter = 2
-theme_override_constants/separation = 8
-theme = ExtResource("3_ckisg")
+theme_override_constants/separation = 4
+
+[node name="Attributes" type="VBoxContainer" parent="."]
+layout_mode = 2
+visible = false
+metadata/_tab_index = 1
 
 [node name="Tags" type="MarginContainer" parent="." unique_id=184229998 node_paths=PackedStringArray("_container", "_newTagEdit", "_plusButton", "_tagLayout", "_blankLayout")]
 visible = false
@@ -82,7 +116,7 @@ _newTagEdit = NodePath("Layout/NewTag/TagNameEdit")
 _plusButton = NodePath("Layout/NewTag/PlusButton")
 _tagLayout = NodePath("Layout")
 _blankLayout = NodePath("BlankLayout")
-metadata/_tab_index = 1
+metadata/_tab_index = 2
 
 [node name="Layout" type="VBoxContainer" parent="Tags" unique_id=588593957]
 visible = false

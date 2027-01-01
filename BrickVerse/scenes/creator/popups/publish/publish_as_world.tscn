@@ -7,12 +7,12 @@
 [ext_resource type="Texture2D" uid="uid://t1wbfpo66r4e" path="res://assets/textures/creator/close_x2.svg" id="4_f46w8"]
 
 [sub_resource type="StyleBoxFlat" id="Window"]
-bg_color = Color(0.0353, 0.0471, 0.0667, 1)
+bg_color = Color(0.098, 0.102, 0.114, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.1176, 0.1647, 0.2235, 1)
+border_color = Color(0.188, 0.192, 0.212, 1)
 corner_radius_top_left = 10
 corner_radius_top_right = 10
 corner_radius_bottom_right = 10
@@ -21,9 +21,9 @@ shadow_color = Color(0, 0, 0, 0.45)
 shadow_size = 18
 
 [sub_resource type="StyleBoxFlat" id="TitleBar"]
-bg_color = Color(0.051, 0.0667, 0.0902, 1)
+bg_color = Color(0.098, 0.102, 0.114, 1)
 border_width_bottom = 1
-border_color = Color(0.1176, 0.1647, 0.2235, 1)
+border_color = Color(0.188, 0.192, 0.212, 1)
 corner_radius_top_left = 10
 corner_radius_top_right = 10
 
@@ -38,12 +38,12 @@ func _gui_input(event):
 "
 
 [sub_resource type="StyleBoxFlat" id="Panel"]
-bg_color = Color(0.0392, 0.051, 0.0706, 1)
+bg_color = Color(0.098, 0.102, 0.114, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.1059, 0.1451, 0.2, 1)
+border_color = Color(0.188, 0.192, 0.212, 1)
 corner_radius_top_left = 10
 corner_radius_top_right = 10
 corner_radius_bottom_right = 10
@@ -54,12 +54,12 @@ content_margin_left = 11.0
 content_margin_top = 7.0
 content_margin_right = 11.0
 content_margin_bottom = 7.0
-bg_color = Color(0.025, 0.033, 0.047, 1)
+bg_color = Color(0.075, 0.078, 0.09, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.1216, 0.1725, 0.2392, 1)
+border_color = Color(0.188, 0.192, 0.212, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -70,12 +70,12 @@ content_margin_left = 14.0
 content_margin_top = 8.0
 content_margin_right = 14.0
 content_margin_bottom = 8.0
-bg_color = Color(0.0627, 0.0824, 0.1137, 1)
+bg_color = Color(0.125, 0.129, 0.145, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.1176, 0.1647, 0.2235, 1)
+border_color = Color(0.188, 0.192, 0.212, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -86,9 +86,9 @@ content_margin_left = 16.0
 content_margin_top = 8.0
 content_margin_right = 16.0
 content_margin_bottom = 8.0
-bg_color = Color(0.0039, 0.5294, 0.9725, 1)
+bg_color = Color(0.188, 0.204, 0.239, 1)
 border_width_bottom = 3
-border_color = Color(0, 0.45, 0.78, 1)
+border_color = Color(0.188, 0.192, 0.212, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8

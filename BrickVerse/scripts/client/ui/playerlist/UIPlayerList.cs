@@ -29,7 +29,7 @@ public partial class UIPlayerList : Node
 			return;
 		_shown = true;
 		_leaderboardAnim.Stop();
-		_leaderboardAnim.Play("open");
+		PlayTransition("open");
 	}
 
 	public void Close()
@@ -38,13 +38,20 @@ public partial class UIPlayerList : Node
 			return;
 		_shown = false;
 		_leaderboardAnim.Stop();
-		_leaderboardAnim.Play("close");
+		PlayTransition("close");
 	}
 
 	public void ToggleLeaderboard()
 	{
 		_shown = !_shown;
 		_leaderboardAnim.Stop();
-		_leaderboardAnim.Play(_shown ? "open" : "close");
+		PlayTransition(_shown ? "open" : "close");
+	}
+	private void PlayTransition(string animation)
+	{
+		_leaderboardAnim.Play(animation);
+		if (BrickVerse.Client.Settings.ClientSettingsService.Instance?.Get<bool>(
+			BrickVerse.Client.Settings.ClientSettingKeys.General.ReducedMotion) == true)
+			_leaderboardAnim.Advance(_leaderboardAnim.CurrentAnimationLength);
 	}
 }

@@ -31,10 +31,27 @@ public partial class StatusBar : Control
 	public override void _Ready()
 	{
 		CreatorService.Interface.StatusBar = this;
-		string commit = Globals.ShortBuildCommit;
-		_versionLabel.Text = string.IsNullOrWhiteSpace(commit)
-			? $"{Globals.AppVersion}"
-			: $"{Globals.AppVersion}  •  {commit}";
+		var metrics = GetNode<Label>("Labels/Metrics");
+		var connection = GetNode<Label>("Labels/Connection");
+		var labels = GetNode<HBoxContainer>("Labels");
+		labels.AddThemeConstantOverride("separation", 12);
+		metrics.AddThemeFontSizeOverride("font_size", 11);
+		_versionLabel.AddThemeFontSizeOverride("font_size", 11);
+		void UpdateIndicators()
+		{
+			var team = TeamCreate.TeamCreateService.Instance;
+			connection.Text = team?.Connected == true ? "●   Team Create connected"
+				: team?.TeamCreateEnabled == true ? "●   Team Create connecting" : "●   Local session";
+			connection.AddThemeColorOverride("font_color", new Color(team?.Connected == true ? "8FC6A6" : "A3A5AB"));
+			connection.TooltipText = team?.LastConnectionError ?? "";
+			double memory = Performance.GetMonitor(Performance.Monitor.MemoryStatic) / 1073741824.0;
+			metrics.Text = $"{Engine.GetFramesPerSecond()} FPS   •   {memory:N1} GB";
+		}
+		UpdateIndicators();
+		var timer = new Timer { WaitTime = 1, Autostart = true, IgnoreTimeScale = true };
+		timer.Timeout += UpdateIndicators;
+		AddChild(timer);
+		_versionLabel.Text = $"Editor {Globals.AppVersion}";
 		_versionLabel.TooltipText = string.IsNullOrWhiteSpace(Globals.BuildCommit)
 			? "Build commit unavailable"
 			: $"Git commit: {Globals.BuildCommit}";
@@ -79,7 +96,7 @@ public partial class StatusBar : Control
 				!known ? "Unknown"
 				: current ? "Latest"
 				: "Outdated";
-			_versionLabel.Text += $"  •  {badge}";
+			_versionLabel.TooltipText += $"\n{badge}";
 			_versionLabel.TooltipText +=
 				$"\nLatest commit: {(string.IsNullOrWhiteSpace(latest) ? "unavailable" : latest)}";
 		}

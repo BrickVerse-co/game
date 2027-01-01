@@ -233,6 +233,20 @@ public static class ClientSettingsRegistry
 		);
 
 		defs.Add(
+			ClientSettingKeys.General.ReducedMotion,
+			new SettingDef<bool>
+			{
+				Key = ClientSettingKeys.General.ReducedMotion,
+				SectionKey = "general",
+				Label = "Reduced motion",
+				Description = "Skip core gui transitions.",
+				ValueKind = SettingValueKind.Bool,
+				ControlKind = SettingControlKind.Toggle,
+				DefaultValue = false,
+			}
+		);
+
+		defs.Add(
 			ClientSettingKeys.General.CtrlLock,
 			new SettingDef<bool>
 			{

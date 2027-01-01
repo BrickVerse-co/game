@@ -40,10 +40,17 @@ public sealed class PackagedAssetReference
 
 public sealed class ClientExportManifest
 {
-	public const int CurrentFormatVersion = 1;
+	public const int CurrentFormatVersion = 2;
+	public string ExportId { get; set; } = "";
+	public string ProductName { get; set; } = "";
 
 	public int FormatVersion { get; set; } = CurrentFormatVersion;
 	public ClientExportMode Mode { get; set; }
+	public long OnlineWorldId { get; set; }
+	public long MenuWorldId { get; set; }
+	public string? RealtimeEndpoint { get; set; }
+	public string DistributionChannel { get; set; } = "Direct";
+	public string? StorePage { get; set; }
 	public bool RequiresBrickVerseAccount { get; set; }
 	public bool UsesBrickVerseGameServers { get; set; }
 	public bool IncludesServerScripts { get; set; }
@@ -53,6 +60,9 @@ public sealed class ClientExportManifest
 
 public static class ClientExportRuntime
 {
+	internal static long LoginWorldId { get; set; }
+	internal static string? LoginGameName { get; set; }
+	internal static bool HasMenu { get; set; }
 	public const string ManifestPath = "client-export.json";
 	public static ClientExportManifest? Current { get; internal set; }
 	public static bool IsPackagedClient => Current != null;
@@ -70,7 +80,9 @@ public static class ClientExportRuntime
 
 	public static ClientExportManifest ReadManifest(string path)
 	{
-		using ZipArchive archive = ZipFile.OpenRead(path);
+		using var file = File.OpenRead(path);
+		ExportSignature.Verify(file);
+		using ZipArchive archive = new(file, ZipArchiveMode.Read);
 		using Stream stream = (archive.GetEntry(ManifestPath)
 			?? throw new InvalidDataException("Missing client export manifest.")).Open();
 		return JsonSerializer.Deserialize(stream, OfflinePackageJsonContext.Default.ClientExportManifest)
@@ -103,6 +115,7 @@ public static class ClientExportRuntime
 	{
 		Dictionary<string, byte[]> mounted = [];
 		using MemoryStream input = new(package);
+		await Task.Run(() => ExportSignature.Verify(input));
 		using ZipArchive archive = new(input, ZipArchiveMode.Read);
 		foreach (ZipArchiveEntry entry in archive.Entries)
 		{
@@ -240,11 +253,14 @@ public static partial class PackedFormat
 		}
 	}
 
-	public static async Task PackOfflineProjectToFile(
+	internal static async Task PackOfflineProjectToFile(
+		BrickVerse.Creator.UI.ExportAuthorization authorization, string productName,
 		string projectPath,
 		string filePath,
 		ClientExportMode mode,
-		IProgress<LoadOverlayProgress>? progress = null
+		IProgress<LoadOverlayProgress>? progress = null,
+		long menuWorldId = 0, string? realtimeEndpoint = null,
+		string distributionChannel = "Direct", string? storePage = null
 	)
 	{
 		byte[] basePackage = await PackProject(projectPath, progress);
@@ -252,6 +268,12 @@ public static partial class PackedFormat
 		ClientExportManifest manifest = new()
 		{
 			Mode = mode,
+			ExportId = authorization.Id, ProductName = productName,
+			OnlineWorldId = mode == ClientExportMode.Online ? authorization.WorldId : 0,
+			RealtimeEndpoint = mode == ClientExportMode.Offline ? realtimeEndpoint : null,
+			DistributionChannel = distributionChannel,
+			StorePage = storePage,
+			MenuWorldId = mode == ClientExportMode.Online ? menuWorldId : 0,
 			RequiresBrickVerseAccount = mode == ClientExportMode.Online,
 			UsesBrickVerseGameServers = mode == ClientExportMode.Online,
 			IncludesServerScripts = false,
@@ -263,7 +285,7 @@ public static partial class PackedFormat
 		await output.WriteAsync(basePackage);
 		using (ZipArchive archive = new(output, ZipArchiveMode.Update, true))
 		{
-			if (mode == ClientExportMode.Offline)
+			if (mode == ClientExportMode.Offline || manifest.MenuWorldId > 0)
 				StripServerScripts(archive);
 			else
 				foreach (ZipArchiveEntry entry in archive.Entries.ToArray())
@@ -298,6 +320,8 @@ public static partial class PackedFormat
 		}
 
 		Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(filePath))!);
+		progress?.Report(new() { Status = "Verifying export with BrickVerse…" });
+		await authorization.Seal(output);
 		await File.WriteAllBytesAsync(filePath, output.ToArray());
 	}
 

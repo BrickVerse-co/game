@@ -33,9 +33,6 @@ public partial class StartupSplash : Control
 	private Button _settingsButton = null!;
 
 	[Export]
-	private Button _tutorialButton = null!;
-
-	[Export]
 	private Button _closeButton = null!;
 
 	[Export]
@@ -45,25 +42,13 @@ public partial class StartupSplash : Control
 	private Button _cloudButton = null!;
 
 	[Export]
-	private Button _learnButton = null!;
-
-	[Export]
-	private Button _communityButton = null!;
-
-	[Export]
-	private Button _docsButton = null!;
-
-	[Export]
-	private Button _supportButton = null!;
-
-	[Export]
 	private ScrollContainer _recentWorldsScroll = null!;
 
 	[Export]
 	private Label _versionNumber = null!;
 
 	[Export]
-	private Control _page = null!;
+	private Button _localButton = null!;
 
 	[Export]
 	private Control _homePage = null!;
@@ -73,6 +58,9 @@ public partial class StartupSplash : Control
 
 	public static StartupSplash Singleton { get; private set; } = null!;
 	private static bool _startupRecoveryPrompted;
+	private RecentPlaceList _localList = null!;
+	private RecentPlaceList _cloudList = null!;
+	private Button _activePage = null!;
 
 	public StartupSplash()
 	{
@@ -83,20 +71,39 @@ public partial class StartupSplash : Control
 	{
 		_newButton.Pressed += OnNew;
 		_openButton.Pressed += CreatorService.Interface.PromptOpenWorld;
-		_recentsButton.Pressed += OnRecents;
+		_localButton.Pressed += () => ShowLocal(_localButton);
+		_recentsButton.Pressed += () => ShowLocal(_recentsButton);
+		_homePage.GetNode<Button>("RecentHeader/All").Pressed += () => ShowLocal(_recentsButton);
+		_templatesButton = _homeButton.GetNode<Button>("../Templates");
+		_templatesButton.Pressed += () => ShowLocal(_templatesButton);
+		_localList = _recentWorldsScroll.GetNode<RecentPlaceList>("GridMargin/List");
+		_cloudList = _cloudPage.GetNode<RecentPlaceList>("CloudPanel/Margin/Area/Scroll/GridMargin/List");
+		BuildTemplates();
+		ShowLocal(_homeButton);
 		_settingsButton.Pressed += CreatorService.Interface.OpenSettings;
-		_tutorialButton.Pressed += OnTutorial;
 		_closeButton.Pressed += Close;
-
 		_homeButton.Pressed += OnHome;
 		_cloudButton.Pressed += OnCloud;
-		_learnButton.Pressed += () => OpenExternalUrl(CreatorWebLinks.Docs);
-		_communityButton.Pressed += () => OpenExternalUrl(CreatorWebLinks.Community);
-		_docsButton.Pressed += () => OpenExternalUrl(CreatorWebLinks.Docs);
-		_supportButton.Pressed += () => OpenExternalUrl(CreatorWebLinks.Support);
+		GetNode<CreatorToolbarUserChip>("Page/TopBar/TopMargin/TopRow/AuthenticatedUser")
+			.AddLauncherActions(
+				("Creator guide", OnTutorial),
+				("Documentation", () => OpenExternalUrl(CreatorWebLinks.Docs)),
+				("Community", () => OpenExternalUrl(CreatorWebLinks.Community)),
+				("Support", () => OpenExternalUrl(CreatorWebLinks.Support))
+			);
 
-		_versionNumber.Text = $"v{Globals.AppVersion.TrimStart('v')}";
-		GetViewport().SizeChanged += UpdateResponsiveLayout;
+		_versionNumber.Text = $"Creator {Globals.AppVersion.TrimStart('v')}";
+		var status = _versionNumber.GetNode<Label>("../StatusRow/Status");
+		var timer = new Timer { WaitTime = 1, Autostart = true, IgnoreTimeScale = true };
+		timer.Timeout += () =>
+		{
+			bool online = TeamCreate.TeamCreateService.Instance?.ApiReachable == true;
+			status.Text = online ? "Online" : "Offline";
+			status.Modulate = new Color(online ? "8FC6A6" : "A3A5AB");
+		};
+		AddChild(timer);
+		Resized += UpdateResponsiveLayout;
+		VisibilityChanged += UpdateResponsiveLayout;
 		UpdateResponsiveLayout();
 		base._Ready();
 		PromptStartupRecovery();
@@ -123,15 +130,6 @@ public partial class StartupSplash : Control
 			)
 				return;
 			string projectName = new DirectoryInfo(recent.Value.FolderPath).Name;
-			bool reopen = await CreatorService.Interface.PromptConfirmation(
-				$"Reopen {projectName} where you left off?",
-				"Resume your last Creator session",
-				confirmText: "Reopen",
-				cancelText: "Not now"
-			);
-			if (!reopen || World.Current != null)
-				return;
-
 			string backups = Path.Combine(recent.Value.FolderPath, ".bvproject", "backups");
 			string? newest = Directory.Exists(backups)
 				? Directory
@@ -142,28 +140,39 @@ public partial class StartupSplash : Control
 					.OrderByDescending(path => path)
 					.FirstOrDefault()
 				: null;
-			if (newest != null)
-			{
-				ProjectSnapshotManager.SnapshotInfo snapshot =
-					await ProjectSnapshotManager.ValidateAsync(newest);
-				if (snapshot.Valid)
-				{
-					bool recover = await CreatorService.Interface.PromptConfirmation(
-						$"An autosave from {snapshot.CreatedUtc.ToLocalTime():g} is available. Restore it before reopening?",
-						"Autosave available",
-						confirmText: "Restore autosave",
-						cancelText: "Open saved version"
-					);
-					if (recover)
-						await ProjectSnapshotManager.RestoreAsync(newest, recent.Value.FolderPath);
-				}
-			}
-
 			string target = recent.Value.FolderPath;
+			var snapshot = newest == null ? default : await ProjectSnapshotManager.ValidateAsync(newest);
+			if (snapshot.Valid)
+			{
+				int choice = await CreatorService.Interface.ShowPlaceDecision(
+					"Recover unsaved changes",
+					$"An autosave is available for {projectName}.",
+					[
+						("Recovered autosave", $"{snapshot.CreatedUtc.ToLocalTime():g} • {snapshot.FileCount} files"),
+						("Last saved place", "Original project on disk"),
+					],
+					"Recover copy",
+					"Discard",
+					"Open last saved",
+					"Opening recovery does not overwrite the original file."
+				);
+				if (choice == 0 || World.Current != null)
+					return;
+				if (choice == 1)
+					target = await ProjectSnapshotManager.RecoverCopyAsync(snapshot, target);
+			}
+			else if (!await CreatorService.Interface.PromptConfirmation(
+				$"Reopen {projectName} where you left off?",
+				"Resume your last Creator session",
+				confirmText: "Reopen",
+				cancelText: "Not now"
+			) || World.Current != null)
+				return;
+
 			if (!string.IsNullOrWhiteSpace(recent.Value.LastWorldPath))
 			{
 				string world = Path.GetFullPath(
-					Path.Combine(recent.Value.FolderPath, recent.Value.LastWorldPath)
+					ProjectSnapshotManager.ResolveInside(target, recent.Value.LastWorldPath)
 				);
 				if (File.Exists(world))
 					target = world;
@@ -178,7 +187,7 @@ public partial class StartupSplash : Control
 
 	public override void _UnhandledKeyInput(InputEvent @event)
 	{
-		if (Visible && World.Current != null && @event.IsActionPressed("ui_cancel"))
+		if (Visible && !NewProjectWizard.Singleton.Visible && World.Current != null && @event.IsActionPressed("ui_cancel"))
 		{
 			Close();
 			GetViewport().SetInputAsHandled();
@@ -187,19 +196,50 @@ public partial class StartupSplash : Control
 
 	public override void _ExitTree()
 	{
-		if (GetViewport() != null)
-			GetViewport().SizeChanged -= UpdateResponsiveLayout;
+		Resized -= UpdateResponsiveLayout;
 		base._ExitTree();
 	}
 
+	private Button _templatesButton = null!;
+
 	private void UpdateResponsiveLayout()
 	{
-		Vector2 viewport = GetViewportRect().Size;
-		float width = Mathf.Round(Mathf.Min(Mathf.Max(viewport.X - 32, 320), 1800));
-		float left = Mathf.Round((viewport.X - width) * .5f);
-		_page.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-		_page.Position = new Vector2(left, 0);
-		_page.Size = new Vector2(width, Mathf.Round(viewport.Y));
+		Vector2 viewport = Size;
+		bool narrow = viewport.X < 850;
+		GetNode<Control>("Page/Body/Sidebar").CustomMinimumSize = new(narrow ? 190 : 244, 0);
+		var margin = GetNode<MarginContainer>("Page/Body/Main/MainMargin");
+		margin.AddThemeConstantOverride("margin_left", narrow ? 14 : 36);
+		margin.AddThemeConstantOverride("margin_right", narrow ? 14 : 36);
+		_homePage.GetNode<Control>("Templates").Visible =
+			_activePage == _templatesButton || (_activePage == _homeButton && viewport.Y >= 580 && viewport.X >= 600);
+
+		bool home = _activePage == _homeButton;
+		var panel = _homePage.GetNode<Control>("WorldPanel");
+		panel.SizeFlagsVertical = home ? SizeFlags.Fill : SizeFlags.ExpandFill;
+		panel.CustomMinimumSize = new(0, home ? Mathf.Min(223, Mathf.Max(100, viewport.Y - 375)) : 0);
+		_homePage.GetNode<Control>("Info").Visible = home && viewport.Y >= 770;
+		_homePage.GetNode<Control>("InfoGap").Visible = home && viewport.Y >= 770;
+		var cards = _homePage.GetNode<HFlowContainer>("Templates/Cards");
+		int columns = Mathf.Clamp((int)((viewport.X - (narrow ? 218 : 316) + 16) / 266), 1, 4);
+		float width = Mathf.Floor((viewport.X - (narrow ? 218 : 316) + 16) / columns) - 16;
+		foreach (Control card in cards.GetChildren())
+			card.CustomMinimumSize = new(width, 146);
+	}
+
+	private void BuildTemplates()
+	{
+		var cards = _homePage.GetNode<HFlowContainer>("Templates/Cards");
+		foreach (string path in TemplatePlaceCard.Templates())
+		{
+			var card = Globals.CreateInstanceFromScene<TemplatePlaceCard>(
+				NewProjectWizard.TemplatesCardPath
+			);
+			card.Configure(path, true);
+			card.ToggleMode = false;
+
+			card.Pressed += () => OpenWizard(path);
+			cards.AddChild(card);
+		}
 	}
 
 	private static void OpenExternalUrl(string url)
@@ -211,38 +251,45 @@ public partial class StartupSplash : Control
 		}
 	}
 
-	private void OnHome()
+	private void OnHome() => ShowLocal(_homeButton);
+
+	private void ShowLocal(Button page)
 	{
-		SetPage(false);
-		_newButton.GrabFocus();
+		SetPage(page);
+		bool templates = page == _templatesButton;
+		bool home = page == _homeButton;
+		_homePage.GetNode<Control>("WorldPanel").Visible = !templates;
+		_homePage.GetNode<Label>("Heading").Text = home ? "Home" : page.Text;
+		_homePage.GetNode<Control>("RecentHeader").Visible = home;
+		_homePage.GetNode<Control>("Footer").Visible = !home && !templates;
+		_homePage.GetNode<Control>("Columns").Visible = !home && !templates;
+		_homePage.GetNode<Control>("Gap").CustomMinimumSize = new(0, home ? 13 : 21);
+		_homePage.GetNode<Label>("Hint").Text = templates ? "Choose a starting point for a new place." : home ? "Continue working on your places." : "Browse projects on this computer.";
+		_homePage.GetNode<Control>("Filters").Visible = !home && !templates;
+		if (!templates) _localList.ShowProjects(home, page == _localButton);
+		_recentWorldsScroll.ScrollVertical = 0;
+		UpdateResponsiveLayout();
 	}
 
 	private void OnCloud()
 	{
-		SetPage(true);
-		if (
-			CreatorSettingsService.Instance.Get<bool>(
-				CreatorSettingKeys.Creator.RefreshCloudProjectsOnOpen
-			)
-		)
-			_cloudPage
-				.GetNodeOrNull<RecentPlaceList>("CloudPanel/Margin/Area/Scroll/GridMargin/List")
-				?.Reload();
-		_cloudButton.GrabFocus();
+		SetPage(_cloudButton);
+		if (CreatorSettingsService.Instance.Get<bool>(
+			CreatorSettingKeys.Creator.RefreshCloudProjectsOnOpen
+		))
+			_cloudList.Reload();
 	}
 
-	private void SetPage(bool cloud)
+	private void SetPage(Button page)
 	{
-		_homePage.Visible = !cloud;
-		_cloudPage.Visible = cloud;
-		_homeButton.ButtonPressed = !cloud;
-		_cloudButton.ButtonPressed = cloud;
-	}
-
-	private void OnRecents()
-	{
-		_recentWorldsScroll.GrabFocus();
-		_recentWorldsScroll.ScrollVertical = 0;
+		_activePage = page;
+		_homePage.Visible = page != _cloudButton;
+		_cloudPage.Visible = page == _cloudButton;
+		foreach (Button button in new[] { _homeButton, _cloudButton, _localButton, _recentsButton, _templatesButton })
+		{
+			button.ToggleMode = true;
+			button.SetPressedNoSignal(button == page);
+		}
 	}
 
 	private void OnTutorial()
@@ -251,11 +298,13 @@ public partial class StartupSplash : Control
 		IntroductionWizard.Singleton.Open();
 	}
 
-	private void OnNew()
+	private void OnNew() => OpenWizard("");
+
+	private void OpenWizard(string template)
 	{
 		NewProjectWizard.Singleton.ReturnToSplash = true;
-		NewProjectWizard.Singleton.Open();
-		Close();
+		NewProjectWizard.Singleton.ZIndex = ZIndex + 1;
+		NewProjectWizard.Singleton.Open(template);
 	}
 
 	public void Open()
@@ -266,7 +315,8 @@ public partial class StartupSplash : Control
 		if (Visible)
 			return;
 		Visible = true;
-		SetPage(false);
+		OnHome();
+		_localList.Reload();
 		_newButton.GrabFocus();
 	}
 

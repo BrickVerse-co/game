@@ -141,7 +141,7 @@ public partial class UILeaderboardUserOptions : Control
 		_addFriendBtn.Visible = !isFriends;
 		_removeFriendBtn.Visible = isFriends;
 		_muteVoiceButton.Visible =
-			World.Current?.Players.LocalPlayer?.CanVoiceChat == true
+			_root.Players.LocalPlayer?.CanVoiceChat == true
 			&& item.TargetPlayer.CanVoiceChat;
 		_muteVoiceButton.Text = _root.VoiceChat.IsPlayerMuted(item.TargetPlayer)
 			? "Unmute Voice"

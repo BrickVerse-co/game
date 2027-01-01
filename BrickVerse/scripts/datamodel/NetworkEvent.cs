@@ -220,7 +220,7 @@ public partial class NetworkEvent : Instance
 		{
 			if (Root.Network.IsServer && !AcceptClientRequest(sentBy))
 				return;
-			NetMessage msg = await NetMessage.Deserialize(rawdata);
+			NetMessage msg = await NetMessage.Deserialize(rawdata, Root);
 
 			if (Root.Network.IsServer)
 			{

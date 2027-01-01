@@ -22,9 +22,96 @@ public partial class ConsoleExecutor : HBoxContainer
 	private Button _executeButton = null!;
 
 	private bool _isExecuting;
+	private bool _trustPending;
+	private readonly PopupMenu _editMenu = new();
+
+	private void OnMenuItem(long id)
+	{
+		if (_trustPending || _isExecuting)
+			return;
+		if (id == (long)LineEdit.MenuItems.Paste)
+			RequestPaste(DisplayServer.ClipboardGet());
+		else
+			_codeField.MenuOption((int)id);
+	}
+
+	private void OpenEditMenu(InputEvent input)
+	{
+		if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
+			return;
+		_editMenu.Position = (Vector2I)_codeField.GetScreenPosition() + (Vector2I)_codeField.GetLocalMousePosition();
+		_editMenu.Popup();
+		_codeField.AcceptEvent();
+	}
+
+	private const string TrustPhrase = "I trust this code";
+
+	public override void _Input(InputEvent input)
+	{
+		if (!_codeField.HasFocus() || !input.IsActionPressed("ui_paste", true))
+			return;
+		GetViewport().SetInputAsHandled();
+		if (!_trustPending && !_isExecuting)
+			RequestPaste(DisplayServer.ClipboardGet());
+	}
+
+	private void RequestPaste(string code)
+	{
+		if (string.IsNullOrWhiteSpace(code))
+			return;
+		_trustPending = true;
+		var prompt = new ConfirmationDialog
+		{
+			Title = "Review pasted Luau",
+			DialogText = "Pasted code can modify your project or access your account.\nOnly continue if you understand every line.\nType I trust this code to allow this paste.",
+			OkButtonText = "Allow paste",
+			Theme = Theme,
+			Transient = true,
+			Exclusive = true,
+		};
+		var fields = new VBoxContainer();
+		prompt.AddChild(fields);
+		fields.AddChild(new TextEdit { Text = code, Editable = false, CustomMinimumSize = new(420, 120) });
+		var phrase = new LineEdit { PlaceholderText = TrustPhrase, ContextMenuEnabled = false,
+			ShortcutKeysEnabled = false, MiddleMousePasteEnabled = false, DragAndDropSelectionEnabled = false };
+		fields.AddChild(phrase);
+		var confirm = prompt.GetOkButton();
+		confirm.Disabled = true;
+		phrase.TextChanged += value => confirm.Disabled = value != TrustPhrase;
+		prompt.Confirmed += () =>
+		{
+			if (phrase.Text != TrustPhrase || !IsInsideTree())
+				return;
+			if (_codeField.HasSelection())
+				_codeField.DeleteText(_codeField.GetSelectionFromColumn(), _codeField.GetSelectionToColumn());
+			_codeField.InsertTextAtCaret(code);
+		};
+		prompt.VisibilityChanged += () =>
+		{
+			if (prompt.Visible)
+				return;
+			_trustPending = false;
+			prompt.QueueFree();
+			_codeField.CallDeferred(Control.MethodName.GrabFocus);
+		};
+		AddChild(prompt);
+		prompt.PopupCentered();
+		phrase.GrabFocus();
+	}
 
 	public override void _EnterTree()
 	{
+		_codeField.MiddleMousePasteEnabled = false;
+		_codeField.DragAndDropSelectionEnabled = false;
+		_codeField.ContextMenuEnabled = false;
+		if (_editMenu.GetParent() == null)
+		{
+			AddChild(_editMenu);
+			foreach (var item in new[] { LineEdit.MenuItems.Cut, LineEdit.MenuItems.Copy, LineEdit.MenuItems.Paste, LineEdit.MenuItems.SelectAll, LineEdit.MenuItems.Undo, LineEdit.MenuItems.Redo })
+				_editMenu.AddItem(item == LineEdit.MenuItems.Paste ? "Review and paste…" : item.ToString().Capitalize(), (int)item);
+		}
+		_codeField.GuiInput += OpenEditMenu;
+		_editMenu.IdPressed += OnMenuItem;
 		_executeButton.Pressed += OnExecutePressed;
 		_codeField.TextSubmitted += OnCodeSubmitted;
 
@@ -33,6 +120,8 @@ public partial class ConsoleExecutor : HBoxContainer
 
 	public override void _ExitTree()
 	{
+		_codeField.GuiInput -= OpenEditMenu;
+		_editMenu.IdPressed -= OnMenuItem;
 		_executeButton.Pressed -= OnExecutePressed;
 		_codeField.TextSubmitted -= OnCodeSubmitted;
 
@@ -51,7 +140,7 @@ public partial class ConsoleExecutor : HBoxContainer
 
 	private async Task ExecuteAsync()
 	{
-		if (_isExecuting)
+		if (_isExecuting || _trustPending)
 			return;
 
 		string scriptSource = _codeField.Text.Trim();

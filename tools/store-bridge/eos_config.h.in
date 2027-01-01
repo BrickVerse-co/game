@@ -1,0 +1,7 @@
+// Replace locally using credentials for a restricted, distributable game client.
+#error Configure EOS game client settings locally before compiling
+#define PRODUCT_ID ""
+#define SANDBOX_ID ""
+#define DEPLOYMENT_ID ""
+#define GAME_CLIENT_ID ""
+#define GAME_CLIENT_SECRET ""

@@ -7,26 +7,19 @@
 [ext_resource type="Theme" uid="uid://ba5b14cxxnwe1" path="res://resources/themes/creator/creator.tres" id="2_a562s"]
 [ext_resource type="Script" uid="uid://dcqosirkqdsbu" path="res://scripts/creator/ui/topmenu/PlayOptionsMenu.cs" id="5_c7ht3"]
 [ext_resource type="Texture2D" uid="uid://ca1mu3488yl80" path="res://assets/textures/ui-icons/play-filled.svg" id="5_imygl"]
-[ext_resource type="FontFile" uid="uid://uhvraicn27bd" path="res://assets/fonts/Montserrat-SemiBold.ttf" id="6_0jcko"]
-[ext_resource type="Texture2D" uid="uid://b3xwnjral0p0n" path="res://assets/textures/creator/ribbon/select.svg" id="7_7a4vs"]
+[ext_resource type="Texture2D" uid="uid://ngfx6aps7f0g" path="res://assets/textures/logo/boot.png" id="6_chal0"]
 [ext_resource type="Texture2D" uid="uid://1446cbgvb2wo" path="res://assets/textures/ui-icons/addon.svg" id="7_beta"]
 [ext_resource type="Texture2D" uid="uid://bfswjptlde67c" path="res://assets/textures/parts/Brick/albedo.jpg" id="7_c5rx7"]
-[ext_resource type="Texture2D" uid="uid://dxlghmpirtits" path="res://assets/textures/ui-icons/stop-filled.svg" id="7_ubkni"]
-[ext_resource type="Texture2D" uid="uid://cvfjmtrmqiov" path="res://assets/textures/creator/ribbon/move.svg" id="8_a562s"]
 [ext_resource type="Script" uid="uid://c4g1dpfwjvae5" path="res://scripts/creator/ui/ribbon/RibbonToolButton.cs" id="8_c8w7j"]
 [ext_resource type="Texture2D" uid="uid://4n14p76bkw70" path="res://assets/textures/ui-icons/camera.svg" id="8_q8usk"]
 [ext_resource type="Texture2D" uid="uid://dlxnf87fbywit" path="res://assets/textures/ui-icons/users-large.svg" id="8_rf4nr"]
 [ext_resource type="Texture2D" uid="uid://b0gfdhgmplppn" path="res://assets/textures/ui-icons/wifi-high-large.svg" id="9_63i7m"]
-[ext_resource type="Texture2D" uid="uid://bsg2b8blnr0ny" path="res://assets/textures/creator/ribbon/rotate.svg" id="9_it5bq"]
 [ext_resource type="Texture2D" uid="uid://d0htasm6spubn" path="res://assets/textures/ui-icons/user-circle-gear.svg" id="10_1ror0"]
-[ext_resource type="Texture2D" uid="uid://bhcmiy3o6eest" path="res://assets/textures/creator/ribbon/scale.svg" id="10_c8w7j"]
 [ext_resource type="Texture2D" uid="uid://dgk30sh5l1pbf" path="res://assets/textures/ui-icons/bell-large.svg" id="12_6g01s"]
 [ext_resource type="Script" uid="uid://dvr4of2s1oioc" path="res://scripts/creator/ui/SnappingMenu.cs" id="13_0tvsp"]
-[ext_resource type="Texture2D" uid="uid://cxegnipp80454" path="res://assets/textures/creator/ribbon/paint.svg" id="15_8cbqn"]
 [ext_resource type="Texture2D" uid="uid://bk8dahid7me2l" path="res://assets/textures/creator/ribbon/paint_color.svg" id="16_87ukk"]
 [ext_resource type="Script" uid="uid://cjd0x8yc2htyr" path="res://scripts/creator/ui/Tabs.cs" id="16_smqtq"]
 [ext_resource type="Texture2D" uid="uid://dxhjitudrsnjt" path="res://assets/textures/creator/ribbon/brush.svg" id="17_8cbqn"]
-[ext_resource type="Texture2D" uid="uid://dt0w4bl8dlldj" path="res://assets/textures/creator/ribbon/insert.svg" id="19_87ukk"]
 [ext_resource type="Script" uid="uid://bxbrkay4hx47r" path="res://scripts/creator/ui/ColorPicker.cs" id="20_smqtq"]
 [ext_resource type="FontFile" uid="uid://clwbylh8y2lf2" path="res://assets/fonts/creator/JetBrainsMono-Regular.ttf" id="21_je108"]
 [ext_resource type="Texture2D" uid="uid://bstnds573cu1e" path="res://assets/textures/ui-icons/trash.svg" id="22_i1txp"]
@@ -65,7 +58,6 @@
 [ext_resource type="Script" uid="uid://c4sy8d4vhmgo3" path="res://scripts/creator/ui/CreatorResponsiveLayout.cs" id="45_responsive"]
 [ext_resource type="Script" uid="uid://dfk832jm6qtwy" path="res://scripts/creator/ui/docks/bottombar/console/ConsoleExecutor.cs" id="46_console_executor"]
 [ext_resource type="Texture2D" uid="uid://d1p4i1s2grbk6" path="res://assets/textures/ui-icons/route.svg" id="47_animator"]
-[ext_resource type="Texture2D" uid="uid://d2bki8a2bbea7" path="res://assets/textures/ui-icons/tools.svg" id="48_toolbox"]
 [ext_resource type="Texture2D" uid="uid://0oxaq8x81vax" path="res://assets/textures/ui-icons/keyboard.svg" id="49_input"]
 [ext_resource type="Texture2D" uid="uid://bhbxu0l61f53b" path="res://assets/textures/datamodel/forge-robot-chat.svg" id="49_ww661"]
 [ext_resource type="Script" uid="uid://d3alytuoubkfo" path="res://scripts/creator/ui/layout/CollapsiblePanel.cs" id="50_colpnl"]
@@ -75,31 +67,24 @@
 [ext_resource type="Script" uid="uid://cfn43vdda2tpe" path="res://scripts/creator/ui/docking/DockTabBar.cs" id="50_dcktab"]
 [ext_resource type="Texture2D" uid="uid://cndnh4qj1kfqo" path="res://assets/textures/datamodel/GUI.svg" id="50_home_gui"]
 [ext_resource type="Texture2D" uid="uid://4ifji13knxu3" path="res://assets/textures/ui-icons/cube.svg" id="50_home_import"]
-[ext_resource type="Texture2D" uid="uid://1uia0egre7lu" path="res://assets/textures/datamodel/Part.svg" id="50_home_part"]
-[ext_resource type="Texture2D" uid="uid://dxf64tfugrf16" path="res://assets/textures/datamodel/Script.svg" id="50_home_script"]
-[ext_resource type="Texture2D" uid="uid://dnrf2lr7agcg1" path="res://assets/textures/creator/ribbon/shapes/shapes.svg" id="50_shapes"]
 [ext_resource type="Script" uid="uid://b77xyxbluuo61" path="res://scripts/creator/ui/Splitter.cs" id="50_splitr"]
-
-[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_ce354"]
-load_path = "res://.godot/imported/boot.png-28724752f4f95ee94ae7ba92c3ee1281.ctex"
+[ext_resource type="Texture2D" uid="uid://btkxplnxbovob" path="res://assets/textures/creator/lucide/box.svg" id="luc_box"]
+[ext_resource type="Texture2D" uid="uid://dvqxm3qxdnkwc" path="res://assets/textures/creator/lucide/code-xml.svg" id="luc_code-xml"]
+[ext_resource type="Texture2D" uid="uid://dcuhmuphg55cv" path="res://assets/textures/creator/lucide/mountain.svg" id="luc_mountain"]
+[ext_resource type="Texture2D" uid="uid://dcgm7vqy821vm" path="res://assets/textures/creator/lucide/mouse-pointer-2.svg" id="luc_mouse-pointer-2"]
+[ext_resource type="Texture2D" uid="uid://c77hpql0oxr6p" path="res://assets/textures/creator/lucide/move.svg" id="luc_move"]
+[ext_resource type="Texture2D" uid="uid://cm5ed4lc3h70y" path="res://assets/textures/creator/lucide/package.svg" id="luc_package"]
+[ext_resource type="Texture2D" uid="uid://dmyn0ofbc1ifg" path="res://assets/textures/creator/lucide/paintbrush.svg" id="luc_paintbrush"]
+[ext_resource type="Texture2D" uid="uid://1uo0eeqqvd4v" path="res://assets/textures/creator/lucide/play.svg" id="luc_play"]
+[ext_resource type="Texture2D" uid="uid://iilj53fetmqn" path="res://assets/textures/creator/lucide/plus.svg" id="luc_plus"]
+[ext_resource type="Texture2D" uid="uid://cxnrodu8gwvp6" path="res://assets/textures/creator/lucide/rotate-cw.svg" id="luc_rotate-cw"]
+[ext_resource type="Texture2D" uid="uid://c84y8pq3jchfs" path="res://assets/textures/creator/lucide/scaling.svg" id="luc_scaling"]
+[ext_resource type="Texture2D" uid="uid://cdhlowvjmbxga" path="res://assets/textures/creator/lucide/shapes.svg" id="luc_shapes"]
+[ext_resource type="Texture2D" uid="uid://bnc22uqljivyg" path="res://assets/textures/creator/lucide/sparkles.svg" id="luc_sparkles"]
+[ext_resource type="Texture2D" uid="uid://2bxcyadosw4t" path="res://assets/textures/creator/lucide/square.svg" id="luc_square"]
+[ext_resource type="Texture2D" uid="uid://q2u3mtg3jg5o" path="res://assets/textures/creator/lucide/users.svg" id="luc_users"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_2qwc1"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_wlglv"]
-content_margin_left = 8.0
-content_margin_top = 5.0
-content_margin_right = 8.0
-content_margin_bottom = 5.0
-bg_color = Color(0, 0.5882353, 0.99607843, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.137255, 0.180392, 0.235294, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
 
 [sub_resource type="ButtonGroup" id="ButtonGroup_v0rtd"]
 resource_name = "RibbonGroup"
@@ -109,44 +94,9 @@ content_margin_left = 8.0
 content_margin_top = 5.0
 content_margin_right = 8.0
 content_margin_bottom = 5.0
-bg_color = Color(0.078431375, 0.078431375, 0.09019608, 1)
+bg_color = Color(0.098, 0.102, 0.114, 1)
 border_width_bottom = 1
 border_color = Color(0.188235, 0.188235, 0.215686, 1)
-
-[sub_resource type="StyleBoxFlat" id="RibbonTabNormal"]
-content_margin_left = 12.0
-content_margin_top = 4.0
-content_margin_right = 12.0
-content_margin_bottom = 4.0
-bg_color = Color(0, 0, 0, 0)
-corner_radius_top_left = 7
-corner_radius_top_right = 7
-corner_radius_bottom_right = 7
-corner_radius_bottom_left = 7
-
-[sub_resource type="StyleBoxFlat" id="RibbonTabHover"]
-content_margin_left = 12.0
-content_margin_top = 4.0
-content_margin_right = 12.0
-content_margin_bottom = 4.0
-bg_color = Color(0.14, 0.15, 0.18, 1)
-corner_radius_top_left = 7
-corner_radius_top_right = 7
-corner_radius_bottom_right = 7
-corner_radius_bottom_left = 7
-
-[sub_resource type="StyleBoxFlat" id="RibbonTabSelected"]
-content_margin_left = 12.0
-content_margin_top = 4.0
-content_margin_right = 12.0
-content_margin_bottom = 4.0
-bg_color = Color(0.12, 0.13, 0.15, 1)
-border_width_bottom = 2
-border_color = Color(0, 0.592157, 1, 1)
-corner_radius_top_left = 7
-corner_radius_top_right = 7
-corner_radius_bottom_right = 7
-corner_radius_bottom_left = 7
 
 [node name="Creator" type="Node" unique_id=679959250]
 script = ExtResource("1_it5bq")
@@ -179,26 +129,39 @@ mouse_filter = 2
 layout_mode = 1
 anchors_preset = -1
 anchor_right = 1.0
-offset_bottom = 36.0
+offset_bottom = 40.0
 mouse_filter = 2
 theme_type_variation = &"CreatorTopBarPanel"
 script = ExtResource("1_qdfx8")
 
-[node name="Layout" type="HBoxContainer" parent="GUI/Menu" unique_id=794089442]
+[node name="Row" type="HBoxContainer" parent="GUI/Menu"]
 layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ScrollContainer" type="ScrollContainer" parent="GUI/Menu/Row" unique_id=1994715924]
+layout_mode = 2
+size_flags_horizontal = 3
+follow_focus = true
+horizontal_scroll_mode = 3
+vertical_scroll_mode = 0
+
+[node name="Layout" type="HBoxContainer" parent="GUI/Menu/Row/ScrollContainer" unique_id=794089442]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_override_constants/separation = 8
 
-[node name="MenuButtons" type="HBoxContainer" parent="GUI/Menu/Layout" unique_id=1566220411]
+[node name="MenuButtons" type="HBoxContainer" parent="GUI/Menu/Row/ScrollContainer/Layout" unique_id=1566220411]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="BV" type="MenuButton" parent="GUI/Menu/Layout/MenuButtons" unique_id=584138618]
+[node name="BV" type="MenuButton" parent="GUI/Menu/Row/ScrollContainer/Layout/MenuButtons" unique_id=584138618]
 custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
 focus_mode = 2
-theme_override_constants/icon_max_width = 24
-icon = SubResource("CompressedTexture2D_ce354")
+theme_override_constants/icon_max_width = 20
+icon = ExtResource("6_chal0")
 icon_alignment = 1
 switch_on_hover = true
 item_count = 2
@@ -207,29 +170,34 @@ popup/item_0/id = 0
 popup/item_1/text = "Show Splash Screen"
 popup/item_1/id = 1
 
-[node name="ProductName" type="Label" parent="GUI/Menu/Layout" unique_id=954598067]
-custom_minimum_size = Vector2(132, 0)
+[node name="ProductName" type="Label" parent="GUI/Menu/Row/ScrollContainer/Layout/MenuButtons" unique_id=954598067]
+custom_minimum_size = Vector2(0, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.6901961, 0.75686276, 0.8392157, 0.37254903)
-theme_override_fonts/font = ExtResource("6_0jcko")
-theme_override_font_sizes/font_size = 11
-text = "BrickVerse Creator"
+theme_type_variation = &"CreatorDockHeaderLabel"
+theme_override_font_sizes/font_size = 14
+text = "Creator"
 vertical_alignment = 1
 
-[node name="Margin" type="MarginContainer" parent="GUI/Menu/Layout" unique_id=1215927633]
+[node name="Project" type="Label" parent="GUI/Menu/Row/ScrollContainer/Layout" unique_id=1740259791]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 3
-theme_override_constants/margin_right = 4
-theme_override_constants/margin_bottom = 3
+theme_type_variation = &"CreatorMutedLabel"
+horizontal_alignment = 1
+text_overrun_behavior = 3
 
-[node name="Layout" type="HBoxContainer" parent="GUI/Menu/Layout/Margin" unique_id=1723129618]
+[node name="Margin" type="MarginContainer" parent="GUI/Menu/Row/ScrollContainer/Layout" unique_id=1215927633]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 0
+theme_override_constants/margin_bottom = 2
+
+[node name="Layout" type="HBoxContainer" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin" unique_id=1723129618]
 layout_mode = 2
 size_flags_horizontal = 3
 alignment = 2
 
-[node name="PlayOptions" type="PanelContainer" parent="GUI/Menu/Layout/Margin/Layout" unique_id=1850775813 node_paths=PackedStringArray("_playBtn", "_playAtCamBtn", "_stopBtn", "_collaborateBtn", "_sessionBtn", "_sessionMembers", "_betaFeaturesBtn", "_notificationsBtn", "_internetStatusIcon", "_teamCreateStatusIcon", "_playerCountOption")]
+[node name="PlayOptions" type="PanelContainer" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout" unique_id=1850775813 node_paths=PackedStringArray("_playBtn", "_playAtCamBtn", "_stopBtn", "_collaborateBtn", "_sessionBtn", "_sessionMembers", "_betaFeaturesBtn", "_notificationsBtn", "_internetStatusIcon", "_teamCreateStatusIcon", "_playerCountOption")]
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxEmpty_2qwc1")
 script = ExtResource("5_c7ht3")
@@ -245,10 +213,10 @@ _internetStatusIcon = NodePath("Layout/InternetStatus")
 _teamCreateStatusIcon = NodePath("Layout/TeamCreateStatus")
 _playerCountOption = NodePath("Layout/PlayerCount")
 
-[node name="Layout" type="HBoxContainer" parent="GUI/Menu/Layout/Margin/Layout/PlayOptions" unique_id=438009992]
+[node name="Layout" type="HBoxContainer" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions" unique_id=438009992]
 layout_mode = 2
 
-[node name="TeamCreateStatus" type="TextureRect" parent="GUI/Menu/Layout/Margin/Layout/PlayOptions/Layout" unique_id=313214770]
+[node name="TeamCreateStatus" type="TextureRect" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=313214770]
 self_modulate = Color(0.937255, 0.34902, 0.435294, 1)
 custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
@@ -258,7 +226,7 @@ texture = ExtResource("8_rf4nr")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="InternetStatus" type="TextureRect" parent="GUI/Menu/Layout/Margin/Layout/PlayOptions/Layout" unique_id=606682188]
+[node name="InternetStatus" type="TextureRect" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=606682188]
 self_modulate = Color(0.937255, 0.34902, 0.435294, 1)
 custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
@@ -268,7 +236,7 @@ texture = ExtResource("9_63i7m")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Session" type="Button" parent="GUI/Menu/Layout/Margin/Layout/PlayOptions/Layout" unique_id=432594958]
+[node name="Session" type="Button" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=432594958]
 custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
 tooltip_text = "View Team Create session and collaborator cameras"
@@ -281,12 +249,12 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_2qwc1")
 icon = ExtResource("10_1ror0")
 flat = true
 
-[node name="SessionMembers" type="HBoxContainer" parent="GUI/Menu/Layout/Margin/Layout/PlayOptions/Layout" unique_id=232219476]
+[node name="SessionMembers" type="HBoxContainer" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=232219476]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = -5
 
-[node name="BetaFeatures" type="Button" parent="GUI/Menu/Layout/Margin/Layout/PlayOptions/Layout" unique_id=618285065]
+[node name="BetaFeatures" type="Button" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=618285065]
 custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
 tooltip_text = "Enroll in Creator beta features"
@@ -299,7 +267,7 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_2qwc1")
 icon = ExtResource("7_beta")
 flat = true
 
-[node name="Notifications" type="Button" parent="GUI/Menu/Layout/Margin/Layout/PlayOptions/Layout" unique_id=102033858]
+[node name="Notifications" type="Button" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=102033858]
 custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
 tooltip_text = "Notifications"
@@ -312,47 +280,28 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_2qwc1")
 icon = ExtResource("12_6g01s")
 flat = true
 
-[node name="Collaborate" type="Button" parent="GUI/Menu/Layout/Margin/Layout/PlayOptions/Layout" unique_id=1348821769]
-custom_minimum_size = Vector2(88, 0)
+[node name="Collaborate" type="Button" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=1348821769]
+custom_minimum_size = Vector2(116, 28)
 layout_mode = 2
+size_flags_vertical = 4
 tooltip_text = "Manage Team Create collaborators"
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_colors/font_focus_color = Color(0, 0, 0, 1)
-theme_override_colors/font_pressed_color = Color(0, 0, 0, 1)
-theme_override_colors/font_hover_color = Color(0, 0, 0, 1)
-theme_override_colors/font_hover_pressed_color = Color(0, 0, 0, 1)
-theme_override_styles/normal = SubResource("StyleBoxFlat_wlglv")
 text = "Collaborate"
+icon = ExtResource("luc_users")
 
-[node name="Play" type="Button" parent="GUI/Menu/Layout/Margin/Layout/PlayOptions/Layout" unique_id=1354859142]
-clip_children = 2
+[node name="Play" type="Button" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=1354859142]
 custom_minimum_size = Vector2(30, 0)
 layout_mode = 2
 tooltip_text = "Play Test"
+text = "Play"
+icon = ExtResource("luc_play")
 
-[node name="TextureRect" type="TextureRect" parent="GUI/Menu/Layout/Margin/Layout/PlayOptions/Layout/Play" unique_id=1617249285]
-self_modulate = Color(0.30980393, 0.9098039, 0.5137255, 1)
-custom_minimum_size = Vector2(16, 20)
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-texture = ExtResource("5_imygl")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="PlayAtCam" type="Button" parent="GUI/Menu/Layout/Margin/Layout/PlayOptions/Layout" unique_id=816052539]
+[node name="PlayAtCam" type="Button" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=816052539]
 clip_children = 2
 custom_minimum_size = Vector2(30, 0)
 layout_mode = 2
 tooltip_text = "Play Here"
 
-[node name="TextureRect" type="TextureRect" parent="GUI/Menu/Layout/Margin/Layout/PlayOptions/Layout/PlayAtCam" unique_id=1384316408]
+[node name="TextureRect" type="TextureRect" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout/PlayAtCam" unique_id=1384316408]
 self_modulate = Color(0.30980393, 0.9098039, 0.5137255, 1)
 custom_minimum_size = Vector2(16, 20)
 layout_mode = 1
@@ -368,7 +317,7 @@ texture = ExtResource("5_imygl")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="TextureRect2" type="TextureRect" parent="GUI/Menu/Layout/Margin/Layout/PlayOptions/Layout/PlayAtCam" unique_id=156114924]
+[node name="TextureRect2" type="TextureRect" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout/PlayAtCam" unique_id=156114924]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -384,7 +333,7 @@ texture = ExtResource("8_q8usk")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="PlayerCount" type="OptionButton" parent="GUI/Menu/Layout/Margin/Layout/PlayOptions/Layout" unique_id=1993994925]
+[node name="PlayerCount" type="OptionButton" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=1993994925]
 custom_minimum_size = Vector2(20, 0)
 layout_mode = 2
 alignment = 1
@@ -398,36 +347,21 @@ popup/item_2/id = 3
 popup/item_3/text = "4 Players"
 popup/item_3/id = 4
 
-[node name="Stop" type="Button" parent="GUI/Menu/Layout/Margin/Layout/PlayOptions/Layout" unique_id=1844910087]
+[node name="Stop" type="Button" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=1844910087]
 visible = false
-clip_children = 2
 custom_minimum_size = Vector2(30, 0)
 layout_mode = 2
 tooltip_text = "Stop"
-
-[node name="TextureRect" type="TextureRect" parent="GUI/Menu/Layout/Margin/Layout/PlayOptions/Layout/Stop" unique_id=970320240]
-self_modulate = Color(0.91, 0.3094, 0.3094, 1)
-custom_minimum_size = Vector2(16, 20)
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-texture = ExtResource("7_ubkni")
-expand_mode = 1
-stretch_mode = 5
+text = "Stop"
+icon = ExtResource("luc_square")
 
 [node name="Ribbon" type="Control" parent="GUI" unique_id=1618057786]
 clip_contents = true
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_top = 36.0
-offset_bottom = 148.0
+offset_top = 40.0
+offset_bottom = 88.0
 grow_horizontal = 2
 mouse_filter = 2
 script = ExtResource("2_40iam")
@@ -443,19 +377,19 @@ grow_vertical = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_ov4wv")
 
-[node name="Layout" type="VBoxContainer" parent="GUI/Ribbon" unique_id=172093769]
+[node name="Layout" type="HBoxContainer" parent="GUI/Ribbon" unique_id=172093769]
 clip_contents = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 8.0
-offset_top = 5.0
+offset_top = 2.0
 offset_right = -8.0
-offset_bottom = -5.0
+offset_bottom = -2.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 0
+theme_override_constants/separation = 6
 
 [node name="TaskTabs" type="TabContainer" parent="GUI/Ribbon/Layout" unique_id=574761618]
 clip_contents = true
@@ -464,27 +398,24 @@ size_flags_vertical = 3
 theme_override_constants/side_margin = 2
 theme_override_font_sizes/font_size = 11
 theme_override_styles/panel = SubResource("StyleBoxEmpty_2qwc1")
-theme_override_styles/tabbar_background = SubResource("StyleBoxEmpty_2qwc1")
-theme_override_styles/tab_unselected = SubResource("RibbonTabNormal")
-theme_override_styles/tab_hovered = SubResource("RibbonTabHover")
-theme_override_styles/tab_selected = SubResource("RibbonTabSelected")
-theme_override_styles/tab_focus = SubResource("StyleBoxEmpty_2qwc1")
 current_tab = 0
+tabs_visible = false
 
 [node name="Home" type="ScrollContainer" parent="GUI/Ribbon/Layout/TaskTabs" unique_id=1982800595]
 layout_mode = 2
+horizontal_scroll_mode = 3
 vertical_scroll_mode = 0
 metadata/_tab_index = 0
 
 [node name="Margin" type="MarginContainer" parent="GUI/Ribbon/Layout/TaskTabs/Home" unique_id=706051421]
 layout_mode = 2
+size_flags_vertical = 3
 theme_override_constants/margin_left = 2
-theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 2
-theme_override_constants/margin_bottom = 8
 
 [node name="Buttons" type="HBoxContainer" parent="GUI/Ribbon/Layout/TaskTabs/Home/Margin" unique_id=277162619]
 layout_mode = 2
+size_flags_vertical = 3
 theme_override_constants/separation = 4
 
 [node name="Select" type="Button" parent="GUI/Ribbon/Layout/TaskTabs/Home/Margin/Buttons" unique_id=2044440450]
@@ -504,7 +435,7 @@ anchor_bottom = 1.0
 offset_top = 5.0
 offset_bottom = -22.0
 mouse_filter = 2
-texture = ExtResource("7_7a4vs")
+texture = ExtResource("luc_mouse-pointer-2")
 expand_mode = 1
 stretch_mode = 5
 
@@ -538,7 +469,7 @@ anchor_bottom = 1.0
 offset_top = 5.0
 offset_bottom = -22.0
 mouse_filter = 2
-texture = ExtResource("8_a562s")
+texture = ExtResource("luc_move")
 expand_mode = 1
 stretch_mode = 5
 
@@ -572,7 +503,7 @@ anchor_bottom = 1.0
 offset_top = 5.0
 offset_bottom = -22.0
 mouse_filter = 2
-texture = ExtResource("9_it5bq")
+texture = ExtResource("luc_rotate-cw")
 expand_mode = 1
 stretch_mode = 5
 
@@ -606,7 +537,7 @@ anchor_bottom = 1.0
 offset_top = 5.0
 offset_bottom = -22.0
 mouse_filter = 2
-texture = ExtResource("10_c8w7j")
+texture = ExtResource("luc_scaling")
 expand_mode = 1
 stretch_mode = 5
 
@@ -627,11 +558,11 @@ vertical_alignment = 2
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Snapping" type="VBoxContainer" parent="GUI/Ribbon/Layout/TaskTabs/Home/Margin/Buttons" unique_id=2133884039 node_paths=PackedStringArray("_moveCheck", "_moveValue", "_rotateCheck", "_rotateValue")]
-custom_minimum_size = Vector2(150, 54)
+[node name="Snapping" type="HBoxContainer" parent="GUI/Ribbon/Layout/TaskTabs/Home/Margin/Buttons" unique_id=2133884039 node_paths=PackedStringArray("_moveCheck", "_moveValue", "_rotateCheck", "_rotateValue")]
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 0
+theme_override_constants/separation = 4
 script = ExtResource("13_0tvsp")
 _moveCheck = NodePath("Move/Check")
 _moveValue = NodePath("Move/Value")
@@ -640,19 +571,19 @@ _rotateValue = NodePath("Rotate/Value")
 
 [node name="Move" type="HBoxContainer" parent="GUI/Ribbon/Layout/TaskTabs/Home/Margin/Buttons/Snapping" unique_id=1273399493]
 layout_mode = 2
-size_flags_vertical = 10
+size_flags_vertical = 4
 mouse_filter = 2
 theme_override_constants/separation = 6
 
 [node name="Check" type="CheckBox" parent="GUI/Ribbon/Layout/TaskTabs/Home/Margin/Buttons/Snapping/Move" unique_id=1379247795]
-custom_minimum_size = Vector2(58, 0)
 layout_mode = 2
 size_flags_horizontal = 3
+tooltip_text = "Move snapping"
 button_pressed = true
 action_mode = 0
-text = "Move"
 
 [node name="Value" type="SpinBox" parent="GUI/Ribbon/Layout/TaskTabs/Home/Margin/Buttons/Snapping/Move" unique_id=1742592186]
+custom_minimum_size = Vector2(78, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
@@ -665,19 +596,19 @@ select_all_on_focus = true
 
 [node name="Rotate" type="HBoxContainer" parent="GUI/Ribbon/Layout/TaskTabs/Home/Margin/Buttons/Snapping" unique_id=806355042]
 layout_mode = 2
-size_flags_vertical = 0
+size_flags_vertical = 4
 mouse_filter = 2
 theme_override_constants/separation = 6
 
 [node name="Check" type="CheckBox" parent="GUI/Ribbon/Layout/TaskTabs/Home/Margin/Buttons/Snapping/Rotate" unique_id=146334442]
-custom_minimum_size = Vector2(58, 0)
 layout_mode = 2
 size_flags_horizontal = 3
+tooltip_text = "Rotate snapping"
 button_pressed = true
 action_mode = 0
-text = "Rotate"
 
 [node name="Value" type="SpinBox" parent="GUI/Ribbon/Layout/TaskTabs/Home/Margin/Buttons/Snapping/Rotate" unique_id=2016546389]
+custom_minimum_size = Vector2(78, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
@@ -688,13 +619,6 @@ value = 45.0
 suffix = "°"
 custom_arrow_step = 1.0
 select_all_on_focus = true
-
-[node name="Label" type="Label" parent="GUI/Ribbon/Layout/TaskTabs/Home/Margin/Buttons/Snapping" unique_id=1849470148]
-layout_mode = 2
-size_flags_vertical = 8
-text = "Snapping"
-horizontal_alignment = 1
-vertical_alignment = 2
 
 [node name="Separator3" type="VSeparator" parent="GUI/Ribbon/Layout/TaskTabs/Home/Margin/Buttons" unique_id=1661999198]
 layout_mode = 2
@@ -713,7 +637,7 @@ anchor_bottom = 1.0
 offset_top = 5.0
 offset_bottom = -22.0
 mouse_filter = 2
-texture = ExtResource("19_87ukk")
+texture = ExtResource("luc_plus")
 expand_mode = 1
 stretch_mode = 5
 
@@ -744,7 +668,7 @@ anchor_bottom = 1.0
 offset_top = 5.0
 offset_bottom = -22.0
 mouse_filter = 2
-texture = ExtResource("50_home_part")
+texture = ExtResource("luc_box")
 expand_mode = 1
 stretch_mode = 5
 
@@ -806,7 +730,7 @@ anchor_bottom = 1.0
 offset_top = 5.0
 offset_bottom = -22.0
 mouse_filter = 2
-texture = ExtResource("50_home_script")
+texture = ExtResource("luc_code-xml")
 expand_mode = 1
 stretch_mode = 5
 
@@ -857,18 +781,19 @@ vertical_alignment = 2
 [node name="Model" type="ScrollContainer" parent="GUI/Ribbon/Layout/TaskTabs" unique_id=1871244916]
 visible = false
 layout_mode = 2
+horizontal_scroll_mode = 3
 vertical_scroll_mode = 0
 metadata/_tab_index = 1
 
 [node name="Margin" type="MarginContainer" parent="GUI/Ribbon/Layout/TaskTabs/Model" unique_id=1000064057]
 layout_mode = 2
+size_flags_vertical = 3
 theme_override_constants/margin_left = 2
-theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 2
-theme_override_constants/margin_bottom = 8
 
 [node name="Buttons" type="HBoxContainer" parent="GUI/Ribbon/Layout/TaskTabs/Model/Margin" unique_id=1759798302]
 layout_mode = 2
+size_flags_vertical = 3
 theme_override_constants/separation = 4
 
 [node name="Separator2" type="VSeparator" parent="GUI/Ribbon/Layout/TaskTabs/Model/Margin/Buttons" unique_id=204083408]
@@ -892,7 +817,7 @@ anchor_bottom = 1.0
 offset_top = 5.0
 offset_bottom = -22.0
 mouse_filter = 2
-texture = ExtResource("15_8cbqn")
+texture = ExtResource("luc_paintbrush")
 expand_mode = 1
 stretch_mode = 5
 
@@ -901,8 +826,10 @@ layout_mode = 1
 anchors_preset = -1
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = 4.0
-offset_bottom = -15.0
+offset_left = 6.0
+offset_top = 22.0
+offset_right = -61.0
+offset_bottom = -4.0
 mouse_filter = 2
 texture = ExtResource("16_87ukk")
 expand_mode = 1
@@ -1070,7 +997,7 @@ anchor_bottom = 1.0
 offset_top = 5.0
 offset_bottom = -22.0
 mouse_filter = 2
-texture = ExtResource("50_shapes")
+texture = ExtResource("luc_shapes")
 expand_mode = 1
 stretch_mode = 5
 
@@ -1101,7 +1028,7 @@ anchor_bottom = 1.0
 offset_top = 5.0
 offset_bottom = -22.0
 mouse_filter = 2
-texture = ExtResource("31_tgxt6")
+texture = ExtResource("luc_mountain")
 expand_mode = 1
 stretch_mode = 5
 
@@ -1152,18 +1079,19 @@ vertical_alignment = 2
 [node name="UI" type="ScrollContainer" parent="GUI/Ribbon/Layout/TaskTabs" unique_id=463724144]
 visible = false
 layout_mode = 2
+horizontal_scroll_mode = 3
 vertical_scroll_mode = 0
 metadata/_tab_index = 2
 
 [node name="Margin" type="MarginContainer" parent="GUI/Ribbon/Layout/TaskTabs/UI" unique_id=1653832216]
 layout_mode = 2
+size_flags_vertical = 3
 theme_override_constants/margin_left = 2
-theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 2
-theme_override_constants/margin_bottom = 8
 
 [node name="Buttons" type="HBoxContainer" parent="GUI/Ribbon/Layout/TaskTabs/UI/Margin" unique_id=1559603542]
 layout_mode = 2
+size_flags_vertical = 3
 theme_override_constants/separation = 4
 
 [node name="InputManager" type="Button" parent="GUI/Ribbon/Layout/TaskTabs/UI/Margin/Buttons" unique_id=978440044]
@@ -1200,18 +1128,19 @@ vertical_alignment = 2
 [node name="Script" type="ScrollContainer" parent="GUI/Ribbon/Layout/TaskTabs" unique_id=1093500123]
 visible = false
 layout_mode = 2
+horizontal_scroll_mode = 3
 vertical_scroll_mode = 0
 metadata/_tab_index = 3
 
 [node name="Margin" type="MarginContainer" parent="GUI/Ribbon/Layout/TaskTabs/Script" unique_id=1047366780]
 layout_mode = 2
+size_flags_vertical = 3
 theme_override_constants/margin_left = 2
-theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 2
-theme_override_constants/margin_bottom = 8
 
 [node name="Buttons" type="HBoxContainer" parent="GUI/Ribbon/Layout/TaskTabs/Script/Margin" unique_id=1423595622]
 layout_mode = 2
+size_flags_vertical = 3
 theme_override_constants/separation = 4
 
 [node name="Format" type="Button" parent="GUI/Ribbon/Layout/TaskTabs/Script/Margin/Buttons" unique_id=2109903734]
@@ -1316,18 +1245,19 @@ horizontal_alignment = 1
 [node name="Tools" type="ScrollContainer" parent="GUI/Ribbon/Layout/TaskTabs" unique_id=522006219]
 visible = false
 layout_mode = 2
+horizontal_scroll_mode = 3
 vertical_scroll_mode = 0
 metadata/_tab_index = 4
 
 [node name="Margin" type="MarginContainer" parent="GUI/Ribbon/Layout/TaskTabs/Tools" unique_id=651193229]
 layout_mode = 2
+size_flags_vertical = 3
 theme_override_constants/margin_left = 2
-theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 2
-theme_override_constants/margin_bottom = 8
 
 [node name="Buttons" type="HBoxContainer" parent="GUI/Ribbon/Layout/TaskTabs/Tools/Margin" unique_id=1360000322]
 layout_mode = 2
+size_flags_vertical = 3
 theme_override_constants/separation = 4
 
 [node name="QuickActions" type="HBoxContainer" parent="GUI/Ribbon/Layout/TaskTabs/Tools/Margin/Buttons" unique_id=1613083516]
@@ -1348,7 +1278,7 @@ anchor_bottom = 1.0
 offset_top = 5.0
 offset_bottom = -22.0
 mouse_filter = 2
-texture = ExtResource("48_toolbox")
+texture = ExtResource("luc_package")
 expand_mode = 1
 stretch_mode = 5
 
@@ -1379,7 +1309,7 @@ anchor_bottom = 1.0
 offset_top = 5.0
 offset_bottom = -22.0
 mouse_filter = 2
-texture = ExtResource("49_ww661")
+texture = ExtResource("luc_sparkles")
 expand_mode = 1
 stretch_mode = 5
 
@@ -1414,7 +1344,7 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_top = 7.0
-offset_bottom = -24.0
+offset_bottom = -30.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
@@ -1435,41 +1365,76 @@ grow_vertical = 0
 text = "More"
 horizontal_alignment = 1
 
+[node name="Play" type="HBoxContainer" parent="GUI/Ribbon/Layout" unique_id=1201989508]
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="DocumentBar" type="HBoxContainer" parent="GUI" unique_id=1664903658]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 0.0
+offset_top = 88.0
+offset_right = -12.0
+offset_bottom = 121.0
+
+[node name="DockRail" type="PanelContainer" parent="GUI" unique_id=883778953]
+z_index = 1
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_top = 121.0
+offset_right = 48.0
+offset_bottom = -30.0
+theme_type_variation = &"CreatorRail"
+
+[node name="Scroll" type="ScrollContainer" parent="GUI/DockRail" unique_id=1286024254]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Actions" type="VBoxContainer" parent="GUI/DockRail/Scroll" unique_id=261445416]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 13
+
 [node name="WorkspaceBackground" type="ColorRect" parent="GUI" unique_id=1864683286]
 layout_mode = 1
 anchors_preset = -1
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = 150.0
-offset_bottom = -24.0
+offset_top = 121.0
+offset_bottom = -30.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.047058824, 0.047058824, 0.05490196, 1)
+color = Color(0.06667, 0.07059, 0.07843, 1)
 
 [node name="Splitter" type="HSplitContainer" parent="GUI" unique_id=1718208415]
 layout_mode = 1
 anchors_preset = -1
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = 150.0
-offset_bottom = -24.0
+offset_top = 121.0
+offset_bottom = -30.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 0
-theme_override_constants/separation = 2
-split_offsets = PackedInt32Array(260, 0, 320)
-split_offset = 260
+theme_override_constants/separation = 0
+split_offsets = PackedInt32Array(254, -320)
+dragger_visibility = 2
+split_offset = 254
 script = ExtResource("50_splitr")
 
 [node name="Left" type="PanelContainer" parent="GUI/Splitter" unique_id=1145487419]
-custom_minimum_size = Vector2(250, 0)
+custom_minimum_size = Vector2(190, 0)
 layout_mode = 2
 mouse_filter = 2
 theme_type_variation = &"CreatorDockPanel"
 script = ExtResource("50_colpnl")
 PanelId = "left_dock"
-ExpandedSize = 260
+ExpandedSize = 254
 
 [node name="Region" type="Control" parent="GUI/Splitter/Left" unique_id=1053435432]
 layout_mode = 2
@@ -1493,8 +1458,6 @@ layout_mode = 2
 [node name="TabBar" type="TabBar" parent="GUI/Splitter/Left/Region/Single/Bar" unique_id=1480867557]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_selected_color = Color(0, 0.5921569, 1, 1)
-theme_override_colors/icon_selected_color = Color(0, 0.5921569, 1, 1)
 theme_override_constants/icon_max_width = 12
 script = ExtResource("50_dcktab")
 
@@ -1509,7 +1472,7 @@ metadata/_dock_icon = ExtResource("23_5xx7o")
 
 [node name="FileBrowser" parent="GUI/Splitter/Left/Region/Single/Body" unique_id=1200544874 instance=ExtResource("27_4n5gq")]
 layout_mode = 2
-metadata/_tab_name = "Files"
+metadata/_tab_name = "Project files"
 metadata/_dock_icon = ExtResource("24_wlglv")
 
 [node name="AssetManager" parent="GUI/Splitter/Left/Region/Single/Body" unique_id=720799064 instance=ExtResource("41_asset_manager")]
@@ -1566,9 +1529,10 @@ size_flags_vertical = 3
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 2
-split_offsets = PackedInt32Array(30)
-split_offset = 30
+theme_override_constants/separation = 0
+split_offsets = PackedInt32Array(-173)
+dragger_visibility = 2
+split_offset = -173
 
 [node name="Tabs" type="VBoxContainer" parent="GUI/Splitter/Center" unique_id=31203848]
 layout_mode = 2
@@ -1577,8 +1541,9 @@ mouse_filter = 2
 script = ExtResource("16_smqtq")
 
 [node name="Bar" type="HBoxContainer" parent="GUI/Splitter/Center/Tabs" unique_id=1220724128]
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 33)
 layout_mode = 2
+size_flags_horizontal = 3
 mouse_filter = 2
 
 [node name="TabsClip" type="Control" parent="GUI/Splitter/Center/Tabs/Bar" unique_id=1532866770]
@@ -1643,7 +1608,7 @@ theme_type_variation = &"CreatorOutputPanel"
 script = ExtResource("50_colpnl")
 PanelId = "bottom_dock"
 Edge = 1
-ExpandedSize = 220
+ExpandedSize = 173
 
 [node name="Region" type="Control" parent="GUI/Splitter/Center/BottomTabs" unique_id=1046652920]
 clip_contents = true
@@ -1668,8 +1633,6 @@ layout_mode = 2
 [node name="TabBar" type="TabBar" parent="GUI/Splitter/Center/BottomTabs/Region/Single/Bar" unique_id=1185670344]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_selected_color = Color(0, 0.5921569, 1, 1)
-theme_override_colors/icon_selected_color = Color(0, 0.5921569, 1, 1)
 script = ExtResource("50_dcktab")
 
 [node name="Body" type="PanelContainer" parent="GUI/Splitter/Center/BottomTabs/Region/Single" unique_id=189306193]
@@ -1677,9 +1640,8 @@ layout_mode = 2
 size_flags_vertical = 3
 
 [node name="Console" type="MarginContainer" parent="GUI/Splitter/Center/BottomTabs/Region/Single/Body" unique_id=259802220 node_paths=PackedStringArray("_richLabel", "_searchEdit", "_clearBtn", "_filterBtn")]
-custom_minimum_size = Vector2(0, 170)
 layout_mode = 2
-theme_override_constants/margin_left = 7
+theme_override_constants/margin_left = 10
 theme_override_constants/margin_top = 7
 theme_override_constants/margin_right = 7
 theme_override_constants/margin_bottom = 7
@@ -1696,9 +1658,9 @@ metadata/_dock_icon = ExtResource("30_obxwt")
 layout_mode = 2
 
 [node name="SearchBar" type="HBoxContainer" parent="GUI/Splitter/Center/BottomTabs/Region/Single/Body/Console/VBoxContainer" unique_id=1369015190]
-custom_minimum_size = Vector2(0, 30)
+custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="FilterBtn" type="Button" parent="GUI/Splitter/Center/BottomTabs/Region/Single/Body/Console/VBoxContainer/SearchBar" unique_id=1370024557]
 custom_minimum_size = Vector2(32, 0)
@@ -1709,7 +1671,7 @@ icon = ExtResource("29_4fw2t")
 [node name="LineEdit" type="LineEdit" parent="GUI/Splitter/Center/BottomTabs/Region/Single/Body/Console/VBoxContainer/SearchBar" unique_id=767147599]
 layout_mode = 2
 size_flags_horizontal = 3
-placeholder_text = "Filter output..."
+placeholder_text = "Filter output"
 
 [node name="ClearBtn" type="Button" parent="GUI/Splitter/Center/BottomTabs/Region/Single/Body/Console/VBoxContainer/SearchBar" unique_id=276167707]
 custom_minimum_size = Vector2(28, 0)
@@ -1720,22 +1682,20 @@ icon = ExtResource("22_i1txp")
 layout_mode = 2
 size_flags_vertical = 3
 focus_mode = 2
+theme_type_variation = &"CreatorLog"
 theme_override_fonts/normal_font = ExtResource("21_je108")
-theme_override_fonts/mono_font = ExtResource("21_je108")
-theme_override_font_sizes/normal_font_size = 14
-theme_override_font_sizes/bold_font_size = 14
-theme_override_font_sizes/bold_italics_font_size = 14
-theme_override_font_sizes/italics_font_size = 14
-theme_override_font_sizes/mono_font_size = 14
-bbcode_enabled = true
+theme_override_font_sizes/normal_font_size = 11
+theme_override_font_sizes/bold_font_size = 12
+theme_override_font_sizes/bold_italics_font_size = 12
+theme_override_font_sizes/italics_font_size = 12
+theme_override_font_sizes/mono_font_size = 12
 scroll_following = true
-vertical_alignment = 2
 selection_enabled = true
 
 [node name="Executor" type="HBoxContainer" parent="GUI/Splitter/Center/BottomTabs/Region/Single/Body/Console/VBoxContainer" unique_id=961452072 node_paths=PackedStringArray("_codeField", "_executeButton")]
-custom_minimum_size = Vector2(0, 30)
+custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 script = ExtResource("46_console_executor")
 _codeField = NodePath("LineEdit")
 _executeButton = NodePath("ExecBtn")
@@ -1812,7 +1772,7 @@ size_flags_horizontal = 3
 size_flags_vertical = 3
 vertical_scroll_mode = 0
 
-[node name="Top" type="HBoxContainer" parent="GUI/Splitter/Center/BottomTabs/Region/Single/Body/Terrain Editor/Layout/Scroll" unique_id=766238855]
+[node name="Top" type="BoxContainer" parent="GUI/Splitter/Center/BottomTabs/Region/Single/Body/Terrain Editor/Layout/Scroll" unique_id=766238855]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 14
@@ -2276,7 +2236,7 @@ layout_mode = 2
 size_flags_vertical = 3
 
 [node name="Right" type="PanelContainer" parent="GUI/Splitter" unique_id=528512110]
-custom_minimum_size = Vector2(320, 0)
+custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 mouse_filter = 2
 theme_type_variation = &"CreatorDockPanel"
@@ -2308,7 +2268,6 @@ layout_mode = 2
 [node name="TabBar" type="TabBar" parent="GUI/Splitter/Right/Region/Single/Bar" unique_id=279207000]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_selected_color = Color(0, 0.5921569, 1, 1)
 theme_override_constants/icon_max_width = 12
 script = ExtResource("50_dcktab")
 
@@ -2323,9 +2282,13 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_constants/separation = 0
+dragger_visibility = 2
 
 [node name="Primary" type="VBoxContainer" parent="GUI/Splitter/Right/Region/Split" unique_id=723462045]
 layout_mode = 2
+size_flags_vertical = 3
+size_flags_stretch_ratio = 0.956
 script = ExtResource("50_dckhst")
 HostId = "right.primary"
 
@@ -2349,11 +2312,12 @@ metadata/_dock_icon = ExtResource("50_home_import")
 
 [node name="Forge" parent="GUI/Splitter/Right/Region/Split/Primary/Body" unique_id=756313943 instance=ExtResource("38_r1hsb")]
 layout_mode = 2
-metadata/_tab_name = "Forge - AI Chat"
+metadata/_tab_name = "Forge AI"
 metadata/_dock_icon = ExtResource("49_ww661")
 
 [node name="Secondary" type="VBoxContainer" parent="GUI/Splitter/Right/Region/Split" unique_id=1727456004]
 layout_mode = 2
+size_flags_vertical = 3
 script = ExtResource("50_dckhst")
 HostId = "right.secondary"
 
@@ -2392,16 +2356,21 @@ anchors_preset = -1
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -24.0
+offset_top = -30.0
 mouse_filter = 2
 theme_type_variation = &"CreatorStatusPanel"
 script = ExtResource("26_xdd36")
 _titleLabel = NodePath("Labels/Status")
-_versionLabel = NodePath("../Menu/Layout/ProductName")
+_versionLabel = NodePath("Labels/Version")
 
 [node name="Labels" type="HBoxContainer" parent="GUI/Footer" unique_id=1074160864]
 layout_mode = 2
 mouse_filter = 2
+
+[node name="Connection" type="Label" parent="GUI/Footer/Labels" unique_id=1076000663]
+layout_mode = 2
+theme_type_variation = &"CreatorMutedLabel"
+theme_override_font_sizes/font_size = 11
 
 [node name="Status" type="Label" parent="GUI/Footer/Labels" unique_id=1730883479]
 layout_mode = 2
@@ -2410,7 +2379,16 @@ vertical_alignment = 1
 text_overrun_behavior = 3
 max_lines_visible = 1
 
+[node name="Metrics" type="Label" parent="GUI/Footer/Labels" unique_id=136656120]
+layout_mode = 2
+theme_type_variation = &"CreatorMutedLabel"
+
+[node name="Version" type="Label" parent="GUI/Footer/Labels" unique_id=1294615581]
+layout_mode = 2
+theme_type_variation = &"CreatorMutedLabel"
+
 [node name="LogoWatermark" type="TextureRect" parent="GUI" unique_id=478732043]
+visible = false
 modulate = Color(1, 1, 1, 0.078431375)
 z_index = 2
 layout_mode = 1

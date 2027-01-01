@@ -327,7 +327,6 @@ public sealed partial class TeamCreateService : Node
 		StopFollowing();
 		UnobserveAll();
 		ClearCameraAvatars();
-		CreatorService.Interface.StatusBar?.SetStatus("Team Create disconnected");
 		_window?.Refresh();
 	}
 
@@ -390,7 +389,6 @@ public sealed partial class TeamCreateService : Node
 			_memberId = json.RootElement.GetProperty("memberId").GetString() ?? "";
 			ReadSession(json.RootElement.GetProperty("session"));
 			ObserveWorld();
-			CreatorService.Interface.StatusBar?.SetStatus("Team Create connected");
 		}
 		catch (Exception error)
 		{
@@ -687,7 +685,6 @@ public sealed partial class TeamCreateService : Node
 			_window?.Refresh();
 			return;
 		}
-		CreatorService.Interface.StatusBar?.SetStatus("Team Create reconnecting...");
 		BV.PrintWarn("Team Create membership expired; reconnecting once.");
 		_ = RejoinCurrentSession(_universeId);
 	}
@@ -727,7 +724,6 @@ public sealed partial class TeamCreateService : Node
 			ReadSession(json.RootElement.GetProperty("session"));
 			_reconnectElapsed = 0;
 			LastConnectionError = "";
-			CreatorService.Interface.StatusBar?.SetStatus("Team Create reconnected");
 			BV.Print("Team Create reconnected.");
 		}
 		catch (Exception error)

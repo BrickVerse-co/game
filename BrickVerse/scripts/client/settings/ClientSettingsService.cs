@@ -28,6 +28,21 @@ public sealed partial class ClientSettingsService : SettingsServiceBase
 		Instance = this;
 	}
 
+#if CREATOR
+	internal void InitPlaytest()
+	{
+		Load();
+		ApplyDefaults();
+	}
+
+	public override void _ExitTree()
+	{
+		if (Instance == this)
+			Instance = null!;
+		base._ExitTree();
+	}
+#endif
+
 	public void Init()
 	{
 		bool settingsExists = FileAccess.FileExists(SettingsPathConst);

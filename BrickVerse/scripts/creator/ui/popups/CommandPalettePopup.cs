@@ -56,6 +56,9 @@ public sealed partial class CommandPalettePopup : PopupWindowBase
 
 	public override void _Ready()
 	{
+		CreatorSearch.Configure(_search);
+		_results.FixedIconSize = new(16, 16);
+		_results.AddThemeConstantOverride("icon_margin", 10);
 		BuildCommands();
 		_search.TextChanged += _ => RefreshResults();
 		_search.TextSubmitted += _ => RunSelected();
@@ -291,7 +294,7 @@ public sealed partial class CommandPalettePopup : PopupWindowBase
 			new(
 				"Stop Play Test",
 				"Test",
-				"Stop all active local test processes.",
+				"Stop the current playtest.",
 				"F8",
 				() => CreatorService.Singleton.StopLocalTest(),
 				() => CreatorService.Singleton.LocalTestActive
@@ -491,7 +494,27 @@ public sealed partial class CommandPalettePopup : PopupWindowBase
 			string suffix = string.IsNullOrWhiteSpace(command.Shortcut)
 				? ""
 				: $"    {command.Shortcut}";
-			_results.AddItem($"{command.Category}  ·  {command.Name}{suffix}");
+			var glyph = command.Name switch
+			{
+				var n when n.Contains("Forge") => "sparkles",
+				var n when n.Contains("Publish") => "upload",
+				var n when n.Contains("Settings") => "settings",
+				var n when n.Contains("Script") => "file-code",
+				var n when n.Contains("Terrain") => "mountain",
+				var n when n.Contains("Play") => "play",
+				var n when n.Contains("Find") => "search",
+				var n when n.Contains("Open") => "folder-open",
+				var n when n.Contains("Undo") => "undo-2",
+				var n when n.Contains("Redo") => "redo-2",
+				_ => command.Category switch
+				{
+					"File" => "file-text", "Edit" => "settings-2", "Build" => "blocks",
+					"Viewport" => "camera", "Help" => "lightbulb", "View" => "eye",
+					"Tools" => "shapes", "Test" => "gamepad-2", _ => "terminal",
+				},
+			};
+			_results.AddItem($"{command.Category}  ·  {command.Name}{suffix}",
+				GD.Load<Texture2D>($"res://assets/textures/creator/lucide/{glyph}.svg"));
 		}
 		_count.Text = $"{_visibleCommands.Count} command{(_visibleCommands.Count == 1 ? "" : "s")}";
 		if (_visibleCommands.Count > 0)

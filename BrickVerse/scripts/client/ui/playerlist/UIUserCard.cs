@@ -38,18 +38,21 @@ public partial class UIUserCard : Control
 	[Export]
 	private UIPlayerList _playerList = null!;
 	private readonly BVImageAsset _plrIconAsset = new();
-	private static World Root => CoreUIRoot.Singleton.Root;
-	internal static Player TargetPlayer => Root.Players.LocalPlayer;
+	private World Root => CoreUIRoot.For(this).Root;
+	internal Player TargetPlayer => Root.Players.LocalPlayer;
 
 	public override void _Ready()
 	{
 		_usernameLabel.Text = Root.Players.LocalPlayer.Name;
 		_verifiedBadgeRect.Visible = Root.Players.LocalPlayer.HasVerifiedBadge;
 
-		_plrIconAsset.ResourceLoaded += OnIconLoaded;
-		_plrIconAsset.ImageType = ImageTypeEnum.UserAvatarHeadshot;
-		_plrIconAsset.ImageID = TargetPlayer.UserID.ToString();
-		_plrIconAsset.LoadResource();
+		if (Root.Entry?.IsEmbeddedTest != true)
+		{
+			_plrIconAsset.ResourceLoaded += OnIconLoaded;
+			_plrIconAsset.ImageType = ImageTypeEnum.UserAvatarHeadshot;
+			_plrIconAsset.ImageID = TargetPlayer.UserID.ToString();
+			_plrIconAsset.LoadResource();
+		}
 
 		Root.Stats.StatAdded.Connect(AddStat);
 		Root.Stats.StatRemoved.Connect(RemoveStat);

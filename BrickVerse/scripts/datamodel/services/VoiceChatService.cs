@@ -90,10 +90,12 @@ public sealed partial class VoiceChatService : Instance
 	public override void Ready()
 	{
 		base.Ready();
-		Root.Players.PlayerRemoved.Connect(OnPlayerRemoved);
+		_players = Root.Players;
+		_players.PlayerRemoved.Connect(OnPlayerRemoved);
 		if (!Root.Network.IsServer)
 		{
-			Root.Input.GodotInputEvent += OnInput;
+			_input = Root.Input;
+			_input.GodotInputEvent += OnInput;
 			SetProcess(true);
 		}
 	}
@@ -476,12 +478,17 @@ public sealed partial class VoiceChatService : Instance
 
 	private static float ToVolumeDb(float volume) => volume <= 0f ? -80f : Mathf.LinearToDb(volume);
 
+	private Players? _players;
+	private InputService? _input;
+
 	public override void ExitTree()
 	{
 		SetMicrophoneEnabled(false);
-		Root.Players.PlayerRemoved.Disconnect(OnPlayerRemoved);
-		if (!Root.Network.IsServer)
-			Root.Input.GodotInputEvent -= OnInput;
+		_players?.PlayerRemoved.Disconnect(OnPlayerRemoved);
+		if (_input != null)
+			_input.GodotInputEvent -= OnInput;
+		_players = null;
+		_input = null;
 		base.ExitTree();
 	}
 

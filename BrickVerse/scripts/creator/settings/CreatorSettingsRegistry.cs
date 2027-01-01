@@ -100,6 +100,20 @@ public static class CreatorSettingsRegistry
 
 		// Creator
 		defs.Add(
+			CreatorSettingKeys.Creator.BorderlessWindow,
+			new SettingDef<bool>
+			{
+				Key = CreatorSettingKeys.Creator.BorderlessWindow,
+				SectionKey = "creator",
+				Label = "Borderless window",
+				Description = "Use the Creator toolbar for window controls. Drag the project title to move the window.",
+				ValueKind = SettingValueKind.Bool,
+				ControlKind = SettingControlKind.Toggle,
+				DefaultValue = true,
+			}
+		);
+
+		defs.Add(
 			CreatorSettingKeys.Creator.SoundEffectsEnabled,
 			new SettingDef<bool>
 			{
@@ -303,7 +317,7 @@ public static class CreatorSettingsRegistry
 				SectionKey = "creator",
 				Label = "Play-test Window",
 				Description =
-					"Attach play-tests over the active world viewport, or launch them as independent resizable windows.",
+					"Run playtests inside the active world viewport, or launch independent windows.",
 				ValueKind = SettingValueKind.Enum,
 				ControlKind = SettingControlKind.Dropdown,
 				DefaultValue = PlayTestPresentationEnum.Attached,
@@ -312,7 +326,7 @@ public static class CreatorSettingsRegistry
 					new()
 					{
 						Value = PlayTestPresentationEnum.Attached,
-						Label = "Attached to Creator",
+						Label = "Editor Viewport",
 					},
 					new() { Value = PlayTestPresentationEnum.Windowed, Label = "Separate Window" },
 				],
@@ -1097,6 +1111,20 @@ public static class CreatorSettingsRegistry
 				ValueKind = SettingValueKind.Bool,
 				ControlKind = SettingControlKind.Toggle,
 				DefaultValue = true,
+			}
+		);
+
+		defs.Add(
+			"creator.colored_icons",
+			new SettingDef<bool>
+			{
+				Key = "creator.colored_icons",
+				SectionKey = "creator",
+				Label = "Colored Explorer icons",
+				Description = "Show the original class icon colors in Explorer.",
+				ValueKind = SettingValueKind.Bool,
+				ControlKind = SettingControlKind.Toggle,
+				DefaultValue = false,
 			}
 		);
 

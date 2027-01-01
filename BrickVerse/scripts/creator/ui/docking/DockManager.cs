@@ -23,6 +23,7 @@ public static class DockManager
 	private static readonly Dictionary<string, Window> _floatingWindows = [];
 	private static readonly Dictionary<string, string> _floatingSourceHostIds = [];
 	private static DockDragSurface? _dragSurface;
+	private static bool _restoring;
 
 	public static void RegisterHost(DockHost host) => _hosts[host.HostId] = host;
 
@@ -86,6 +87,9 @@ public static class DockManager
 			_defaultHostIds[panelId] = hostId;
 	}
 
+	public static bool IsPanelActive(string panelId) =>
+		_hosts.Values.Any(host => host.ActivePanel?.Id == panelId && host.IsVisibleInTree());
+
 	public static bool IsPanelOpen(string panelId) =>
 		_floatingWindows.ContainsKey(panelId)
 		|| _hosts.Values.Any(host => host.ContainsPanelId(panelId));
@@ -118,7 +122,17 @@ public static class DockManager
 		return true;
 	}
 
+	public static event System.Action<string>? PanelOpened;
+
 	public static bool OpenPanel(string panelId)
+	{
+		if (!TryOpenPanel(panelId))
+			return false;
+		PanelOpened?.Invoke(panelId);
+		return true;
+	}
+
+	private static bool TryOpenPanel(string panelId)
 	{
 		if (_floatingWindows.TryGetValue(panelId, out Window? floating))
 		{
@@ -162,6 +176,8 @@ public static class DockManager
 		Window window = new()
 		{
 			Title = panel.Title,
+			Theme = BrickVerse.Datamodel.Creator.CreatorService.Interface.Theme,
+			ContentScaleFactor = source.GetWindow().ContentScaleFactor,
 			InitialPosition = Window.WindowInitialPosition.CenterMainWindowScreen,
 			Size = new Vector2I(720, 520),
 			MinSize = new Vector2I(320, 220),
@@ -302,6 +318,8 @@ public static class DockManager
 
 	public static void SaveLayout()
 	{
+		if (_restoring)
+			return;
 		DockLayoutData data = new();
 		foreach ((string id, DockHost host) in _hosts)
 		{
@@ -324,9 +342,24 @@ public static class DockManager
 
 	public static void RestoreLayout()
 	{
-		DockLayoutData? data = DockLayoutService.LoadDockLayout();
+		_restoring = true;
+		try
+		{
+			RestoreLayout(DockLayoutService.LoadDockLayout());
+		}
+		finally
+		{
+			_restoring = false;
+		}
+	}
+
+	private static void RestoreLayout(DockLayoutData? data)
+	{
 		if (data == null)
+		{
+			ActivateDefaults();
 			return;
+		}
 
 		foreach ((string regionId, bool isSplit) in data.RegionSplitModes)
 		{
@@ -368,10 +401,20 @@ public static class DockManager
 				order++;
 			}
 
-			if (zone.ActiveIndex >= 0 && zone.ActiveIndex < host.Panels.Count)
-				host.ActivateIndex(zone.ActiveIndex);
+
 		}
 
+		// A move out of a later stack can change a previously restored selection.
+		foreach ((string hostId, DockZoneData zone) in data.Zones)
+		{
+			if (!_hosts.TryGetValue(hostId, out DockHost? host) || zone.ActiveIndex < 0
+				|| zone.ActiveIndex >= zone.PanelIds.Count)
+				continue;
+			string id = zone.PanelIds[zone.ActiveIndex];
+			int index = host.Panels.ToList().FindIndex(panel => panel.Id == id);
+			if (index >= 0 && IsPanelVisible(id))
+				host.ActivateIndex(index);
+		}
 		foreach (string panelId in data.ClosedPanelIds.Distinct())
 			ClosePanel(panelId, suppressSave: true);
 
@@ -384,27 +427,86 @@ public static class DockManager
 			region.MergeIfEitherSplitZoneIsEmpty();
 	}
 
-	public static void ResetLayout()
+	private static void ActivateDefaults()
+	{
+		foreach (string id in new[] { "Toolbox", "Explorer", "Properties", "Output" })
+			if (_hosts.Values.FirstOrDefault(host => host.ContainsPanelId(id)) is { } host)
+				host.ActivateIndex(host.Panels.ToList().FindIndex(panel => panel.Id == id));
+	}
+
+	public static event System.Action<string>? WorkspaceChanged;
+	public static string Workspace => DockLayoutService.Workspace;
+	public static void ResetLayout() => SwitchWorkspace("Default", true);
+	public static void ApplyWorkspace(string name) => SwitchWorkspace(name, false);
+
+	private static void SwitchWorkspace(string name, bool reset)
 	{
 		foreach (string panelId in _floatingWindows.Keys.ToList())
 			RedockFloatingPanel(panelId);
-		DockLayoutService.ResetToDefaults();
+		if (!reset && Workspace != name)
+			SaveLayout();
+		DockLayoutService.Select(name, reset);
+		var saved = DockLayoutService.LoadDockLayout();
+		_restoring = true;
+		try
+		{
+			ArrangeWorkspace(name);
+			if (saved != null)
+				RestoreLayout(saved);
+		}
+		finally
+		{
+			_restoring = false;
+		}
+		SaveLayout();
+		WorkspaceChanged?.Invoke(name);
+	}
+
+	private static void ArrangeWorkspace(string name)
+	{
 		_closedPanelIds.Clear();
-		foreach (CollapsiblePanel panel in CollapsiblePanel.Registry.Values)
-			panel.SetCollapsed(false);
+		foreach (DockHost host in _hosts.Values)
+			host.RestoreHeader();
 		foreach (DockRegion region in _regions.Values)
 			region.ResetToDefault();
-		foreach ((string panelId, string defaultHostId) in _defaultHostIds.ToList())
+
+		// Assign panels in registration order, then select the visible surface in each stack.
+		var positions = new Dictionary<string, int>();
+		foreach ((string id, string home) in _defaultHostIds.ToList())
 		{
-			if (!_panelsById.TryGetValue(panelId, out DockPanel? panel))
+			if (!_panelsById.TryGetValue(id, out DockPanel? panel))
 				continue;
-			DockHost? current = _hosts.Values.FirstOrDefault(host => host.ContainsPanelId(panelId));
-			if (current != null)
-				current.RemovePanel(panel);
-			if (_hosts.TryGetValue(defaultHostId, out DockHost? target))
-				target.AddPanel(panel, suppressSave: true);
+			string destination = name == "Terrain" && id == "Terrain Editor" ? "left.single" : home;
+			if (!_hosts.TryGetValue(destination, out DockHost? target))
+				continue;
+			int index = positions.GetValueOrDefault(destination);
+			positions[destination] = index + 1;
+			var current = _hosts.Values.FirstOrDefault(host => host.ContainsPanelId(id));
+			if (current == target)
+				target.Reorder(panel, index, suppressSave: true);
+			else
+			{
+				current?.RemovePanel(panel);
+				target.AddPanel(panel, index, suppressSave: true);
+			}
+		}
+		ActivateDefaults();
+		foreach (CollapsiblePanel panel in CollapsiblePanel.Registry.Values)
+			panel.RestoreWorkspace(name == "Forge AI" && panel.PanelId == "right_dock" ? 440 : null);
+		switch (name)
+		{
+			case "Script":
+				ActivatePanel("FileBrowser");
+				break;
+			case "Terrain":
+				ActivatePanel("Terrain Editor");
+				break;
+			case "Forge AI":
+				if (_regions.TryGetValue("right", out var right))
+					right.SetSplit(false, suppressSave: true);
+				ActivatePanel("Forge");
+				break;
 		}
 		MergeEmptyRegions();
-		SaveLayout();
 	}
 }

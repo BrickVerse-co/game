@@ -52,9 +52,14 @@ public static class CreatorNotificationCenter
 	{
 		if (_button == null)
 			return;
+		OpenAt(_button);
+	}
+
+	internal static void OpenAt(Control control)
+	{
 		EnsurePopup();
 		RefreshList();
-		Vector2 anchor = _button.GetScreenPosition();
+		Vector2 anchor = control.GetScreenPosition();
 		_popup!.Position = new Vector2I((int)anchor.X - 330, (int)anchor.Y + 34);
 		_popup.Popup();
 	}

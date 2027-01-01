@@ -29,7 +29,8 @@ layout_mode = 2
 [node name="Title" type="Label" parent="Layout/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 18
+text_overrun_behavior = 3
+theme_override_font_sizes/font_size = 13
 text = "Asset Manager"
 
 [node name="Publish" type="Button" parent="Layout/Header"]
@@ -48,9 +49,9 @@ size_flags_horizontal = 3
 placeholder_text = "Search assets…"
 clear_button_enabled = true
 
-[node name="FilterOptions" type="HBoxContainer" parent="Layout"]
+[node name="FilterOptions" type="HFlowContainer" parent="Layout"]
 layout_mode = 2
-theme_override_constants/separation = 7
+theme_override_constants/h_separation = 7
 
 [node name="Type" type="OptionButton" parent="Layout/FilterOptions"]
 layout_mode = 2
@@ -78,7 +79,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 9
 theme_override_constants/v_separation = 9
-columns = 2
+columns = 1
 
 [node name="Footer" type="HBoxContainer" parent="Layout"]
 layout_mode = 2
@@ -93,6 +94,9 @@ text = "‹"
 
 [node name="Status" type="Label" parent="Layout/Footer"]
 layout_mode = 2
+size_flags_horizontal = 3
+text_overrun_behavior = 3
+horizontal_alignment = 1
 text = "Loading assets…"
 
 [node name="Next" type="Button" parent="Layout/Footer"]

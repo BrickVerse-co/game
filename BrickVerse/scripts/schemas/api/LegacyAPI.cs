@@ -657,6 +657,9 @@ public struct APIV3UniverseThumbnail
 
 public struct APIV3JoinWorldRequest
 {
+	[JsonPropertyName("serverId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? ServerId { get; set; }
+
 	[JsonPropertyName("platform")]
 	public string Platform { get; set; }
 
@@ -1029,6 +1032,9 @@ public struct APIJoinPlaceResponse
 
 public struct APIJoinPlaceRequest
 {
+	[JsonPropertyName("serverId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? ServerId { get; set; }
+
 	[JsonPropertyName("placeID")]
 	public long PlaceID { get; set; }
 

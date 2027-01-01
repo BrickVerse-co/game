@@ -11,6 +11,6 @@ public partial class UIStaffOptions : Control
 {
 	public override void _Ready()
 	{
-		Visible = CoreUIRoot.Singleton.Root.Players.LocalPlayer.IsAdmin || Globals.IsInGDEditor;
+		Visible = CoreUIRoot.For(this).Root.Players.LocalPlayer.IsAdmin || Globals.IsInGDEditor;
 	}
 }

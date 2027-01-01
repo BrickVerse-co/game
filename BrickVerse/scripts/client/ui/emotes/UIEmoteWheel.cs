@@ -139,13 +139,13 @@ public partial class UIEmoteWheel : Control
 			if (!_hoveringClose)
 			{
 				string selected = GetSelectedEmoteName();
-				CoreUIRoot.Singleton.Root.Players.LocalPlayer.PlayEmote(selected);
+				CoreUIRoot.For(this).Root.Players.LocalPlayer.PlayEmote(selected);
 			}
 			CloseEmoteWheel();
 		}
 		if (@event.IsActionPressed("toggle_emote"))
 		{
-			if (!CoreUIRoot.Singleton.Root.Input.IsGameFocused && !EmoteWheelActive)
+			if (!CoreUIRoot.For(this).Root.Input.IsGameFocused && !EmoteWheelActive)
 				return;
 			ToggleEmoteWheel();
 		}

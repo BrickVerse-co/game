@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://crq4t82p6eron" path="res://scripts/creator/properties/BooleanProperty.cs" id="1_w4k50"]
 
-[node name="Boolean" type="CheckBox" unique_id=1052423944]
+[node name="Boolean" type="CheckButton" unique_id=1052423944]
 custom_minimum_size = Vector2(0, 24)
 offset_right = 24.0
 offset_bottom = 24.0

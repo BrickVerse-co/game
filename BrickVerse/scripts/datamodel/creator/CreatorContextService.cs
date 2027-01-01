@@ -26,7 +26,7 @@ public sealed partial class CreatorContextService : Instance
 		{
 			if (!Globals.Singleton.GetWindow().HasFocus())
 				return false;
-			if (Root.Container == null || !Root.Container.IsVisibleInTree())
+			if (Root.Container == null || Root.Container.Playtesting || !Root.Container.IsVisibleInTree())
 				return false;
 			if (Tabs.Singleton?.CurrentWorldContainer != Root.Container)
 				return false;

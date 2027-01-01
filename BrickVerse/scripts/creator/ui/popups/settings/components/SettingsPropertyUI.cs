@@ -94,7 +94,16 @@ public partial class SettingsPropertyUI : Control
 		if (input is Button button)
 			button.Alignment = HorizontalAlignment.Right;
 
-		((Control)input).SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+		if (input is BooleanProperty toggle)
+		{
+			toggle.SetAnchorsPreset(Control.LayoutPreset.CenterRight);
+			toggle.OffsetLeft = -38;
+			toggle.OffsetRight = -6;
+			toggle.OffsetTop = -12;
+			toggle.OffsetBottom = 12;
+		}
+		else
+			((Control)input).SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
 		if (SettingDef.Conditions != null)
 			Visible = PropertyVisible = false;

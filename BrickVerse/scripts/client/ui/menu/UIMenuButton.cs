@@ -13,7 +13,7 @@ public partial class UIMenuButton : Button
 
 	public override void _Ready()
 	{
-		CoreUIRoot.Singleton.GameMenu.IsShowingChanged += OnIsShowingChanged;
+		CoreUIRoot.For(this).GameMenu.IsShowingChanged += OnIsShowingChanged;
 		base._Ready();
 	}
 
@@ -35,11 +35,11 @@ public partial class UIMenuButton : Button
 	{
 		if (toggledOn)
 		{
-			CoreUIRoot.Singleton.GameMenu.ShowMenu();
+			CoreUIRoot.For(this).GameMenu.ShowMenu();
 		}
 		else
 		{
-			CoreUIRoot.Singleton.GameMenu.HideMenu();
+			CoreUIRoot.For(this).GameMenu.HideMenu();
 		}
 		base._Toggled(toggledOn);
 	}

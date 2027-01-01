@@ -1,207 +1,37 @@
 [gd_scene format=3 uid="uid://ca8ul4i0eiuch"]
 
 [ext_resource type="Script" uid="uid://coebd024evsv2" path="res://scripts/creator/ui/splash/StartupSplash.cs" id="1"]
-[ext_resource type="Texture2D" uid="uid://b3sjmxnxgp4tg" path="res://assets/textures/logo/brickverse_blue.png" id="2_8840e"]
-[ext_resource type="Texture2D" uid="uid://panwma2xj7yu" path="res://assets/textures/ui-icons/home.svg" id="3_home"]
-[ext_resource type="Texture2D" uid="uid://r8cp3jxk5mmy" path="res://assets/textures/ui-icons/book.svg" id="4_book"]
-[ext_resource type="Texture2D" uid="uid://cym4kvy4h2vh5" path="res://assets/textures/ui-icons/plus.svg" id="4_plus"]
-[ext_resource type="Texture2D" uid="uid://bq1iu50it1cw2" path="res://assets/textures/ui-icons/folder.svg" id="5_folder"]
-[ext_resource type="Texture2D" uid="uid://q41v5u10ix88" path="res://assets/textures/ui-icons/users.svg" id="5_users"]
-[ext_resource type="Texture2D" uid="uid://co60jcrmb4bkb" path="res://assets/textures/ui-icons/settings.svg" id="6_settings"]
+[ext_resource type="Texture2D" uid="uid://ngfx6aps7f0g" path="res://assets/textures/logo/boot.png" id="2_gfw8c"]
 [ext_resource type="Texture2D" uid="uid://4ifji13knxu3" path="res://assets/textures/ui-icons/cube.svg" id="7_cube"]
-[ext_resource type="Texture2D" uid="uid://8pnjtnn5sm2" path="res://assets/textures/client/ui/menu_button/bv/close.png" id="7_sm8h3"]
-[ext_resource type="Texture2D" uid="uid://deii1n7ji6sj0" path="res://assets/textures/ui-icons/play.svg" id="8_play"]
 [ext_resource type="Script" uid="uid://5ta4sgcddjrk" path="res://scripts/creator/ui/splash/components/RecentPlaceList.cs" id="8_recents"]
 [ext_resource type="PackedScene" uid="uid://dbaked5s53qqn" path="res://scenes/shared/loader.tscn" id="9_loader"]
 [ext_resource type="Script" uid="uid://dfcrs0npafan5" path="res://scripts/creator/ui/CreatorToolbarUserChip.cs" id="10_user_chip"]
-[ext_resource type="FontFile" uid="uid://bcqd3fm44o8nd" path="res://assets/fonts/Montserrat-Regular.ttf" id="11_regular"]
-[ext_resource type="FontFile" uid="uid://uhvraicn27bd" path="res://assets/fonts/Montserrat-SemiBold.ttf" id="12_semibold"]
-[ext_resource type="FontFile" uid="uid://m4xop7hv7qhg" path="res://assets/fonts/Montserrat-Bold.ttf" id="13_bold"]
 [ext_resource type="Texture2D" uid="uid://d2efj51sdi6ov" path="res://assets/textures/ui-icons/planet.svg" id="15_8840e"]
+[ext_resource type="Texture2D" uid="uid://dwvojv3l187c0" path="res://assets/textures/creator/lucide/cloud.svg" id="cloud"]
+[ext_resource type="Texture2D" uid="uid://hyp1c6j3icwn" path="res://assets/textures/creator/lucide/folder.svg" id="folder"]
+[ext_resource type="Texture2D" uid="uid://divupp8o87ukx" path="res://assets/textures/creator/lucide/folder-open.svg" id="folder-open"]
+[ext_resource type="Texture2D" uid="uid://bj2ygtl6gla61" path="res://assets/textures/creator/lucide/history.svg" id="history"]
+[ext_resource type="Texture2D" uid="uid://cfauglro5yhrc" path="res://assets/textures/creator/lucide/house.svg" id="house"]
+[ext_resource type="Texture2D" uid="uid://ba8g06rhdrgcu" path="res://assets/textures/creator/lucide/layout-grid.svg" id="layout-grid"]
+[ext_resource type="Texture2D" uid="uid://iilj53fetmqn" path="res://assets/textures/creator/lucide/plus.svg" id="plus"]
+[ext_resource type="Texture2D" uid="uid://b201tbxw35fjn" path="res://assets/textures/creator/lucide/settings.svg" id="settings"]
 
 [sub_resource type="StyleBoxFlat" id="RootBackground"]
-bg_color = Color(0.027, 0.029, 0.035, 1)
+bg_color = Color(0.067, 0.071, 0.078, 1)
 
 [sub_resource type="StyleBoxFlat" id="TopBar"]
-bg_color = Color(0.032, 0.034, 0.041, 1)
+bg_color = Color(0.082, 0.086, 0.098, 1)
 border_width_bottom = 1
 border_color = Color(1, 1, 1, 0.14)
 
-[sub_resource type="StyleBoxFlat" id="IconButton"]
-bg_color = Color(1, 1, 1, 0.045)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 1, 1, 0.16)
-border_blend = true
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
-
-[sub_resource type="StyleBoxFlat" id="IconButtonHover"]
-bg_color = Color(1, 1, 1, 0.09)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0, 0.59, 1, 0.62)
-border_blend = true
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
-
-[sub_resource type="StyleBoxFlat" id="CloseButton"]
-bg_color = Color(0.92, 0.16, 0.16, 0.92)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
-
-[sub_resource type="StyleBoxFlat" id="CloseButtonHover"]
-bg_color = Color(1, 0.22, 0.22, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
-
 [sub_resource type="StyleBoxFlat" id="Sidebar"]
-bg_color = Color(0.029, 0.031, 0.038, 1)
+bg_color = Color(0.098, 0.102, 0.114, 1)
 border_width_right = 1
 border_color = Color(1, 1, 1, 0.15)
 
-[sub_resource type="StyleBoxFlat" id="NavSelected"]
-content_margin_left = 12.0
-content_margin_top = 8.0
-content_margin_right = 12.0
-content_margin_bottom = 8.0
-bg_color = Color(0, 0.43, 0.76, 0.19)
-border_width_left = 3
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0, 0.59, 1, 0.9)
-border_blend = true
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+[sub_resource type="StyleBoxEmpty" id="Transparent"]
 
-[sub_resource type="StyleBoxFlat" id="NavButton"]
-content_margin_left = 12.0
-content_margin_top = 8.0
-content_margin_right = 12.0
-content_margin_bottom = 8.0
-bg_color = Color(0, 0, 0, 0)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
-
-[sub_resource type="StyleBoxFlat" id="NavButtonHover"]
-content_margin_left = 12.0
-content_margin_top = 8.0
-content_margin_right = 12.0
-content_margin_bottom = 8.0
-bg_color = Color(1, 1, 1, 0.055)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 1, 1, 0.15)
-border_blend = true
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
-
-[sub_resource type="StyleBoxFlat" id="PrimaryAction"]
-content_margin_left = 17.0
-content_margin_top = 14.0
-content_margin_right = 17.0
-content_margin_bottom = 14.0
-bg_color = Color(0, 0.5058824, 0.9882353, 1)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-
-[sub_resource type="StyleBoxFlat" id="PrimaryActionHover"]
-content_margin_left = 17.0
-content_margin_top = 14.0
-content_margin_right = 17.0
-content_margin_bottom = 14.0
-bg_color = Color(0, 0.31222725, 0.63020426, 1)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-
-[sub_resource type="StyleBoxFlat" id="ActionCard"]
-content_margin_left = 18.0
-content_margin_top = 15.0
-content_margin_right = 18.0
-content_margin_bottom = 15.0
-bg_color = Color(0.062, 0.065, 0.077, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 1, 1, 0.17)
-border_blend = true
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-
-[sub_resource type="StyleBoxFlat" id="ActionCardHover"]
-content_margin_left = 18.0
-content_margin_top = 15.0
-content_margin_right = 18.0
-content_margin_bottom = 15.0
-bg_color = Color(0.082, 0.086, 0.102, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0, 0.59, 1, 0.62)
-border_blend = true
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-
-[sub_resource type="StyleBoxFlat" id="HeroPanel"]
-bg_color = Color(0, 0, 0, 0)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 1, 1, 0.16)
-border_blend = true
-corner_radius_top_left = 18
-corner_radius_top_right = 18
-corner_radius_bottom_right = 18
-corner_radius_bottom_left = 18
-
-[sub_resource type="StyleBoxEmpty" id="Empty"]
-
-[sub_resource type="StyleBoxFlat" id="WorldPanel"]
-bg_color = Color(0.038, 0.041, 0.049, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 1, 1, 0.16)
-border_blend = true
-corner_radius_top_left = 14
-corner_radius_top_right = 14
-corner_radius_bottom_right = 14
-corner_radius_bottom_left = 14
-
-[node name="StartupSplash" type="Panel" unique_id=187716805 node_paths=PackedStringArray("_newButton", "_openButton", "_recentsButton", "_settingsButton", "_tutorialButton", "_closeButton", "_homeButton", "_cloudButton", "_learnButton", "_communityButton", "_docsButton", "_supportButton", "_recentWorldsScroll", "_versionNumber", "_page", "_homePage", "_cloudPage")]
+[node name="StartupSplash" type="Panel" unique_id=187716805 node_paths=PackedStringArray("_newButton", "_openButton", "_recentsButton", "_settingsButton", "_closeButton", "_homeButton", "_cloudButton", "_recentWorldsScroll", "_versionNumber", "_localButton", "_homePage", "_cloudPage")]
 z_index = 50
 anchors_preset = 15
 anchor_right = 1.0
@@ -210,21 +40,16 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("RootBackground")
 script = ExtResource("1")
-_newButton = NodePath("Page/Body/Sidebar/SidebarMargin/SidebarContent/QuickStart/New")
-_openButton = NodePath("Page/Body/Sidebar/SidebarMargin/SidebarContent/QuickStart/Open")
-_recentsButton = NodePath("Page/Body/Main/MainMargin/MainContent/RecentHeader/RecentIcon")
-_settingsButton = NodePath("Page/TopBar/TopMargin/TopRow/SettingsDisplay")
-_tutorialButton = NodePath("Page/Body/Main/MainMargin/MainContent/Hero/HeroMargin/HeroLayout/Actions/Tutorial")
+_newButton = NodePath("Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/Nav/New")
+_openButton = NodePath("Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/Nav/Open")
+_recentsButton = NodePath("Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/Nav/Recent")
+_settingsButton = NodePath("Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/Nav/Settings")
 _closeButton = NodePath("Page/TopBar/TopMargin/TopRow/CloseDisplay")
-_homeButton = NodePath("Page/Body/Sidebar/SidebarMargin/SidebarContent/Nav/Home")
-_cloudButton = NodePath("Page/Body/Sidebar/SidebarMargin/SidebarContent/Nav/Cloud")
-_learnButton = NodePath("Page/Body/Sidebar/SidebarMargin/SidebarContent/Nav/Learn")
-_communityButton = NodePath("Page/Body/Sidebar/SidebarMargin/SidebarContent/Nav/Community")
-_docsButton = NodePath("Page/Body/Sidebar/SidebarMargin/SidebarContent/BottomLinks/Docs")
-_supportButton = NodePath("Page/Body/Sidebar/SidebarMargin/SidebarContent/BottomLinks/Support")
+_homeButton = NodePath("Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/Nav/Home")
+_cloudButton = NodePath("Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/Nav/Cloud")
 _recentWorldsScroll = NodePath("Page/Body/Main/MainMargin/MainContent/WorldPanel/WorldMargin/WorldArea/Scroll")
-_versionNumber = NodePath("Page/TopBar/TopMargin/TopRow/VersionDisplay")
-_page = NodePath("Page")
+_versionNumber = NodePath("Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/VersionDisplay")
+_localButton = NodePath("Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/Nav/Local")
 _homePage = NodePath("Page/Body/Main/MainMargin/MainContent")
 _cloudPage = NodePath("Page/Body/Main/MainMargin/CloudContent")
 
@@ -238,16 +63,14 @@ grow_vertical = 2
 theme_override_constants/separation = 0
 
 [node name="TopBar" type="PanelContainer" parent="Page" unique_id=1845220522]
-custom_minimum_size = Vector2(0, 72)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 theme_override_styles/panel = SubResource("TopBar")
 
 [node name="TopMargin" type="MarginContainer" parent="Page/TopBar" unique_id=972536097]
 layout_mode = 2
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 18
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_right = 12
 
 [node name="TopRow" type="HBoxContainer" parent="Page/TopBar/TopMargin" unique_id=401839969]
 layout_mode = 2
@@ -259,45 +82,28 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 12
 
 [node name="Logo" type="TextureRect" parent="Page/TopBar/TopMargin/TopRow/Brand" unique_id=664065469]
-custom_minimum_size = Vector2(225, 40)
+custom_minimum_size = Vector2(22, 22)
 layout_mode = 2
-texture = ExtResource("2_8840e")
+texture = ExtResource("2_gfw8c")
 expand_mode = 1
 stretch_mode = 5
+
+[node name="Name" type="Label" parent="Page/TopBar/TopMargin/TopRow/Brand" unique_id=964985122]
+layout_mode = 2
+theme_type_variation = &"CreatorDockHeaderLabel"
+theme_override_font_sizes/font_size = 15
+text = "Creator"
 
 [node name="AuthenticatedUser" type="HBoxContainer" parent="Page/TopBar/TopMargin/TopRow" unique_id=130156785]
 layout_mode = 2
 theme_override_constants/separation = 8
 script = ExtResource("10_user_chip")
 
-[node name="VersionDisplay" type="Label" parent="Page/TopBar/TopMargin/TopRow" unique_id=1719381507]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.56, 0.61, 0.7)
-theme_override_fonts/font = ExtResource("11_regular")
-theme_override_font_sizes/font_size = 10
-text = "v1.0.0"
-vertical_alignment = 1
-
-[node name="SettingsDisplay" type="Button" parent="Page/TopBar/TopMargin/TopRow" unique_id=290071471]
-custom_minimum_size = Vector2(42, 42)
-layout_mode = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_styles/normal = SubResource("IconButton")
-theme_override_styles/pressed = SubResource("IconButtonHover")
-theme_override_styles/hover = SubResource("IconButtonHover")
-icon = ExtResource("6_settings")
-icon_alignment = 1
-
 [node name="CloseDisplay" type="Button" parent="Page/TopBar/TopMargin/TopRow" unique_id=2024620134]
-custom_minimum_size = Vector2(42, 42)
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_styles/normal = SubResource("CloseButton")
-theme_override_styles/pressed = SubResource("CloseButtonHover")
-theme_override_styles/hover = SubResource("CloseButtonHover")
-icon = ExtResource("7_sm8h3")
 icon_alignment = 1
 expand_icon = true
 
@@ -307,189 +113,133 @@ size_flags_vertical = 3
 theme_override_constants/separation = 0
 
 [node name="Sidebar" type="PanelContainer" parent="Page/Body" unique_id=1339032565]
-custom_minimum_size = Vector2(248, 0)
+custom_minimum_size = Vector2(244, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("Sidebar")
 
 [node name="SidebarMargin" type="MarginContainer" parent="Page/Body/Sidebar" unique_id=1287538863]
 layout_mode = 2
-theme_override_constants/margin_left = 18
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 18
-theme_override_constants/margin_bottom = 18
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 14
 
-[node name="SidebarContent" type="VBoxContainer" parent="Page/Body/Sidebar/SidebarMargin" unique_id=850405224]
+[node name="Scroll" type="ScrollContainer" parent="Page/Body/Sidebar/SidebarMargin" unique_id=940797566]
 layout_mode = 2
-theme_override_constants/separation = 10
+horizontal_scroll_mode = 0
 
-[node name="WorkspaceLabel" type="Label" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent" unique_id=1841062801]
+[node name="SidebarContent" type="VBoxContainer" parent="Page/Body/Sidebar/SidebarMargin/Scroll" unique_id=850405224]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.57, 0.58, 0.64, 0.8)
-theme_override_fonts/font = ExtResource("12_semibold")
-theme_override_font_sizes/font_size = 10
-text = "WORKSPACE"
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 6
 
-[node name="Nav" type="VBoxContainer" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent" unique_id=481558925]
+[node name="Nav" type="VBoxContainer" parent="Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent" unique_id=481558925]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Home" type="Button" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent/Nav" unique_id=1259495082]
+[node name="New" type="Button" parent="Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/Nav" unique_id=287716798]
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
-focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.98, 0.98, 0.99, 1)
-theme_override_fonts/font = ExtResource("12_semibold")
-theme_override_font_sizes/font_size = 12
-theme_override_styles/normal = SubResource("NavSelected")
-theme_override_styles/pressed = SubResource("NavSelected")
-theme_override_styles/hover = SubResource("NavSelected")
-toggle_mode = true
-button_pressed = true
+theme_type_variation = &"CreatorPrimaryButton"
+text = "New place"
+icon = ExtResource("plus")
+alignment = 0
+
+[node name="Open" type="Button" parent="Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/Nav" unique_id=2006702719]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+text = "Open from disk"
+icon = ExtResource("folder-open")
+alignment = 0
+
+[node name="Gap" type="Control" parent="Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/Nav" unique_id=25395594]
+custom_minimum_size = Vector2(0, 25)
+layout_mode = 2
+
+[node name="Home" type="Button" parent="Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/Nav" unique_id=686831116]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_type_variation = &"CreatorNavButton"
 text = "Home"
-icon = ExtResource("3_home")
+icon = ExtResource("house")
 alignment = 0
 
-[node name="Cloud" type="Button" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent/Nav" unique_id=783450100]
-custom_minimum_size = Vector2(0, 38)
+[node name="Local" type="Button" parent="Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/Nav" unique_id=123939240]
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
-focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.77, 0.78, 0.82, 0.9)
-theme_override_fonts/font = ExtResource("12_semibold")
-theme_override_font_sizes/font_size = 12
-theme_override_styles/normal = SubResource("NavButton")
-theme_override_styles/pressed = SubResource("NavSelected")
-theme_override_styles/hover = SubResource("NavButtonHover")
-toggle_mode = true
-text = "Cloud"
-icon = ExtResource("15_8840e")
+theme_type_variation = &"CreatorNavButton"
+text = "Local places"
+icon = ExtResource("folder")
 alignment = 0
 
-[node name="Learn" type="Button" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent/Nav" unique_id=1219211036]
-custom_minimum_size = Vector2(0, 38)
+[node name="Cloud" type="Button" parent="Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/Nav" unique_id=1274804107]
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
-focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.77, 0.78, 0.82, 0.9)
-theme_override_fonts/font = ExtResource("12_semibold")
-theme_override_font_sizes/font_size = 12
-theme_override_styles/normal = SubResource("NavButton")
-theme_override_styles/pressed = SubResource("NavButtonHover")
-theme_override_styles/hover = SubResource("NavButtonHover")
-text = "Learn"
-icon = ExtResource("4_book")
+theme_type_variation = &"CreatorNavButton"
+text = "Cloud places"
+icon = ExtResource("cloud")
 alignment = 0
 
-[node name="Community" type="Button" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent/Nav" unique_id=276275264]
-custom_minimum_size = Vector2(0, 38)
+[node name="Templates" type="Button" parent="Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/Nav" unique_id=1296517134]
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
-focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.77, 0.78, 0.82, 0.9)
-theme_override_fonts/font = ExtResource("12_semibold")
-theme_override_font_sizes/font_size = 12
-theme_override_styles/normal = SubResource("NavButton")
-theme_override_styles/pressed = SubResource("NavButtonHover")
-theme_override_styles/hover = SubResource("NavButtonHover")
-text = "Community"
-icon = ExtResource("5_users")
+theme_type_variation = &"CreatorNavButton"
+text = "Templates"
+icon = ExtResource("layout-grid")
 alignment = 0
 
-[node name="NavSpacer" type="Control" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent" unique_id=1477464709]
-custom_minimum_size = Vector2(0, 8)
+[node name="Recent" type="Button" parent="Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/Nav" unique_id=1638206548]
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
-
-[node name="QuickLabel" type="Label" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent" unique_id=601058004]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.57, 0.58, 0.64, 0.8)
-theme_override_fonts/font = ExtResource("12_semibold")
-theme_override_font_sizes/font_size = 10
-text = "QUICK START"
-
-[node name="QuickStart" type="VBoxContainer" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent" unique_id=2051869946]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="New" type="Button" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent/QuickStart" unique_id=1421680066]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_fonts/font = ExtResource("12_semibold")
-theme_override_font_sizes/font_size = 12
-theme_override_styles/normal = SubResource("PrimaryAction")
-theme_override_styles/pressed = SubResource("PrimaryActionHover")
-theme_override_styles/hover = SubResource("PrimaryActionHover")
-text = "New world"
-icon = ExtResource("4_plus")
+theme_type_variation = &"CreatorNavButton"
+text = "Recent"
+icon = ExtResource("history")
 alignment = 0
 
-[node name="Open" type="Button" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent/QuickStart" unique_id=987463256]
-custom_minimum_size = Vector2(0, 48)
+[node name="Settings" type="Button" parent="Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/Nav" unique_id=1756029747]
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
-focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.91, 0.92, 0.95, 1)
-theme_override_fonts/font = ExtResource("12_semibold")
-theme_override_font_sizes/font_size = 12
-theme_override_styles/normal = SubResource("ActionCard")
-theme_override_styles/pressed = SubResource("ActionCardHover")
-theme_override_styles/hover = SubResource("ActionCardHover")
-text = "Open project"
-icon = ExtResource("5_folder")
+theme_type_variation = &"CreatorNavButton"
+text = "Editor settings"
+icon = ExtResource("settings")
 alignment = 0
 
-[node name="Fill" type="Control" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent" unique_id=770410167]
+[node name="Fill" type="Control" parent="Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent" unique_id=770410167]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="BottomLinks" type="VBoxContainer" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent" unique_id=1604422572]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Docs" type="Button" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent/BottomLinks" unique_id=1375248645]
-layout_mode = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.62, 0.63, 0.68, 0.9)
-theme_override_fonts/font = ExtResource("11_regular")
-theme_override_font_sizes/font_size = 11
-theme_override_styles/normal = SubResource("NavButton")
-theme_override_styles/hover = SubResource("NavButtonHover")
-text = "Documentation"
-alignment = 0
-
-[node name="Support" type="Button" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent/BottomLinks" unique_id=657780577]
-layout_mode = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.62, 0.63, 0.68, 0.9)
-theme_override_fonts/font = ExtResource("11_regular")
-theme_override_font_sizes/font_size = 11
-theme_override_styles/normal = SubResource("NavButton")
-theme_override_styles/hover = SubResource("NavButtonHover")
-text = "Support"
-alignment = 0
-
-[node name="StatusRow" type="HBoxContainer" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent" unique_id=896538555]
+[node name="StatusRow" type="HBoxContainer" parent="Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent" unique_id=896538555]
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 theme_override_constants/separation = 5
 
-[node name="StatusDot" type="Label" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent/StatusRow" unique_id=968239567]
+[node name="StatusDot" type="Label" parent="Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/StatusRow" unique_id=968239567]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.25, 0.86, 0.56, 1)
-theme_override_fonts/font = ExtResource("11_regular")
 theme_override_font_sizes/font_size = 9
 text = "●"
 
-[node name="Status" type="Label" parent="Page/Body/Sidebar/SidebarMargin/SidebarContent/StatusRow" unique_id=979945059]
+[node name="Status" type="Label" parent="Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent/StatusRow" unique_id=979945059]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5, 0.51, 0.56, 0.8)
-theme_override_fonts/font = ExtResource("11_regular")
-theme_override_font_sizes/font_size = 10
-text = "Creator ready"
+theme_override_colors/font_color = Color(0.56, 0.776, 0.651, 1)
+theme_override_font_sizes/font_size = 12
+text = "Offline"
+
+[node name="VersionDisplay" type="Label" parent="Page/Body/Sidebar/SidebarMargin/Scroll/SidebarContent" unique_id=1719381507]
+layout_mode = 2
+theme_type_variation = &"CreatorMutedLabel"
+theme_override_font_sizes/font_size = 12
+text = "v1.0.0"
+vertical_alignment = 1
 
 [node name="Main" type="Control" parent="Page/Body" unique_id=210883103]
 layout_mode = 2
@@ -503,145 +253,104 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 34
-theme_override_constants/margin_top = 24
-theme_override_constants/margin_right = 34
-theme_override_constants/margin_bottom = 24
+theme_override_constants/margin_left = 36
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 36
+theme_override_constants/margin_bottom = 34
 
 [node name="MainContent" type="VBoxContainer" parent="Page/Body/Main/MainMargin" unique_id=759455557]
 layout_mode = 2
-theme_override_constants/separation = 14
-
-[node name="Hero" type="PanelContainer" parent="Page/Body/Main/MainMargin/MainContent" unique_id=202663842]
-custom_minimum_size = Vector2(0, 156)
-layout_mode = 2
-theme_override_styles/panel = SubResource("HeroPanel")
-
-[node name="HeroMargin" type="MarginContainer" parent="Page/Body/Main/MainMargin/MainContent/Hero" unique_id=1480296877]
-layout_mode = 2
-theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 22
-theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 22
-
-[node name="HeroLayout" type="HBoxContainer" parent="Page/Body/Main/MainMargin/MainContent/Hero/HeroMargin" unique_id=262165362]
-layout_mode = 2
-theme_override_constants/separation = 18
-
-[node name="Copy" type="VBoxContainer" parent="Page/Body/Main/MainMargin/MainContent/Hero/HeroMargin/HeroLayout" unique_id=904654843]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 7
-alignment = 1
-
-[node name="Eyebrow" type="Label" parent="Page/Body/Main/MainMargin/MainContent/Hero/HeroMargin/HeroLayout/Copy" unique_id=493508637]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.12, 0.66, 1, 1)
-theme_override_fonts/font = ExtResource("12_semibold")
-theme_override_font_sizes/font_size = 10
-text = "WELCOME TO CREATOR"
-
-[node name="Welcome" type="Label" parent="Page/Body/Main/MainMargin/MainContent/Hero/HeroMargin/HeroLayout/Copy" unique_id=1794668977]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.99, 0.99, 1, 1)
-theme_override_fonts/font = ExtResource("13_bold")
-theme_override_font_sizes/font_size = 24
-text = "What will you build today?"
-autowrap_mode = 2
-
-[node name="Description" type="Label" parent="Page/Body/Main/MainMargin/MainContent/Hero/HeroMargin/HeroLayout/Copy" unique_id=1925073322]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.73, 0.78, 0.9)
-theme_override_fonts/font = ExtResource("11_regular")
-theme_override_font_sizes/font_size = 12
-text = "Create a new world, continue a recent project, or jump into the Creator guide."
-autowrap_mode = 2
-
-[node name="Actions" type="VBoxContainer" parent="Page/Body/Main/MainMargin/MainContent/Hero/HeroMargin/HeroLayout" unique_id=1073884930]
-custom_minimum_size = Vector2(176, 0)
-layout_mode = 2
-theme_override_constants/separation = 6
-alignment = 1
-
-[node name="Tutorial" type="Button" parent="Page/Body/Main/MainMargin/MainContent/Hero/HeroMargin/HeroLayout/Actions" unique_id=397408862]
-custom_minimum_size = Vector2(0, 40)
-layout_mode = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.93, 0.94, 0.97, 1)
-theme_override_fonts/font = ExtResource("12_semibold")
-theme_override_font_sizes/font_size = 12
-theme_override_styles/normal = SubResource("ActionCard")
-theme_override_styles/pressed = SubResource("ActionCardHover")
-theme_override_styles/hover = SubResource("ActionCardHover")
-text = "Creator guide"
-icon = ExtResource("8_play")
-alignment = 0
-
-[node name="RecentHeader" type="HBoxContainer" parent="Page/Body/Main/MainMargin/MainContent" unique_id=1457835458]
-custom_minimum_size = Vector2(0, 38)
-layout_mode = 2
-theme_override_constants/separation = 9
-
-[node name="RecentIcon" type="Button" parent="Page/Body/Main/MainMargin/MainContent/RecentHeader" unique_id=324618479]
-custom_minimum_size = Vector2(24, 32)
-layout_mode = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/pressed = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
-icon = ExtResource("15_8840e")
-
-[node name="HeaderCopy" type="VBoxContainer" parent="Page/Body/Main/MainMargin/MainContent/RecentHeader" unique_id=1316991511]
-layout_mode = 2
-size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
-[node name="Title" type="Label" parent="Page/Body/Main/MainMargin/MainContent/RecentHeader/HeaderCopy" unique_id=1090245935]
+[node name="Heading" type="Label" parent="Page/Body/Main/MainMargin/MainContent" unique_id=515469222]
+custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.96, 0.96, 0.98, 1)
-theme_override_fonts/font = ExtResource("12_semibold")
-theme_override_font_sizes/font_size = 15
-text = "Recent worlds"
+theme_type_variation = &"CreatorHeading"
+text = "Home"
 
-[node name="Hint" type="Label" parent="Page/Body/Main/MainMargin/MainContent/RecentHeader/HeaderCopy" unique_id=533348777]
+[node name="Hint" type="Label" parent="Page/Body/Main/MainMargin/MainContent" unique_id=2013535441]
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.56, 0.61, 0.78)
-theme_override_fonts/font = ExtResource("11_regular")
-theme_override_font_sizes/font_size = 10
-text = "Continue where you left off"
-
-[node name="ProjectSummary" type="Label" parent="Page/Body/Main/MainMargin/MainContent/RecentHeader" unique_id=783450010]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.56, 0.61, 0.78)
-theme_override_fonts/font = ExtResource("11_regular")
-theme_override_font_sizes/font_size = 10
-text = "Loading projects…"
+theme_type_variation = &"CreatorMutedLabel"
+theme_override_font_sizes/font_size = 13
+text = "Continue working on your places."
 vertical_alignment = 1
 
-[node name="Refresh" type="Button" parent="Page/Body/Main/MainMargin/MainContent/RecentHeader" unique_id=783450011]
-custom_minimum_size = Vector2(82, 34)
+[node name="RecentHeader" type="HBoxContainer" parent="Page/Body/Main/MainMargin/MainContent" unique_id=1529179670]
+custom_minimum_size = Vector2(0, 35)
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Page/Body/Main/MainMargin/MainContent/RecentHeader" unique_id=1628946259]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"CreatorSection"
+text = "Recent places"
+vertical_alignment = 1
+
+[node name="All" type="Button" parent="Page/Body/Main/MainMargin/MainContent/RecentHeader" unique_id=1418891145]
+custom_minimum_size = Vector2(144, 34)
 layout_mode = 2
 mouse_default_cursor_shape = 2
-theme_override_fonts/font = ExtResource("12_semibold")
-theme_override_font_sizes/font_size = 11
-theme_override_styles/normal = SubResource("IconButton")
-theme_override_styles/pressed = SubResource("IconButtonHover")
-theme_override_styles/hover = SubResource("IconButtonHover")
+text = "View all"
+
+[node name="Filters" type="HFlowContainer" parent="Page/Body/Main/MainMargin/MainContent" unique_id=1722274060]
+visible = false
+layout_mode = 2
+theme_override_constants/h_separation = 12
+
+[node name="Search" type="LineEdit" parent="Page/Body/Main/MainMargin/MainContent/Filters" unique_id=739674218]
+custom_minimum_size = Vector2(170, 35)
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Search places"
+clear_button_enabled = true
+
+[node name="Sort" type="OptionButton" parent="Page/Body/Main/MainMargin/MainContent/Filters" unique_id=761750262]
+custom_minimum_size = Vector2(225, 35)
+layout_mode = 2
+selected = 0
+item_count = 2
+popup/item_0/text = "Last modified"
+popup/item_0/id = 0
+popup/item_1/text = "Name"
+popup/item_1/id = 1
+
+[node name="Folder" type="OptionButton" parent="Page/Body/Main/MainMargin/MainContent/Filters" unique_id=1165516776]
+custom_minimum_size = Vector2(190, 35)
+layout_mode = 2
+selected = 0
+item_count = 1
+popup/item_0/text = "All folders"
+popup/item_0/id = 0
+
+[node name="AddFolder" type="Button" parent="Page/Body/Main/MainMargin/MainContent/Filters" unique_id=1949308481]
+custom_minimum_size = Vector2(205, 35)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+text = "Add folder"
+icon = ExtResource("folder-open")
+
+[node name="Refresh" type="Button" parent="Page/Body/Main/MainMargin/MainContent/Filters" unique_id=1966435943]
+visible = false
+layout_mode = 2
 text = "Refresh"
+
+[node name="Gap" type="Control" parent="Page/Body/Main/MainMargin/MainContent" unique_id=877677159]
+custom_minimum_size = Vector2(0, 21)
+layout_mode = 2
+
+[node name="Columns" type="HBoxContainer" parent="Page/Body/Main/MainMargin/MainContent" unique_id=1939221628]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+theme_override_constants/separation = 0
 
 [node name="WorldPanel" type="PanelContainer" parent="Page/Body/Main/MainMargin/MainContent" unique_id=1631406805]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_styles/panel = SubResource("WorldPanel")
+theme_override_styles/panel = SubResource("Transparent")
 
 [node name="WorldMargin" type="MarginContainer" parent="Page/Body/Main/MainMargin/MainContent/WorldPanel" unique_id=947004974]
 layout_mode = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 14
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 14
 
 [node name="WorldArea" type="Control" parent="Page/Body/Main/MainMargin/MainContent/WorldPanel/WorldMargin" unique_id=386429849]
 layout_mode = 2
@@ -660,20 +369,22 @@ vertical_scroll_mode = 2
 [node name="GridMargin" type="MarginContainer" parent="Page/Body/Main/MainMargin/MainContent/WorldPanel/WorldMargin/WorldArea/Scroll" unique_id=1904296195]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 8
 
-[node name="List" type="HFlowContainer" parent="Page/Body/Main/MainMargin/MainContent/WorldPanel/WorldMargin/WorldArea/Scroll/GridMargin" unique_id=1533745526 node_paths=PackedStringArray("_loader", "_noProjectsView", "_summaryLabel", "_refreshButton")]
+[node name="List" type="HFlowContainer" parent="Page/Body/Main/MainMargin/MainContent/WorldPanel/WorldMargin/WorldArea/Scroll/GridMargin" unique_id=1533745526 node_paths=PackedStringArray("_loader", "_noProjectsView", "_summaryLabel", "_refreshButton", "_searchInput", "_sortFilter", "_emptyTitle", "_emptyHint")]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/h_separation = 14
-theme_override_constants/v_separation = 14
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 4
 script = ExtResource("8_recents")
 _loader = NodePath("../../../Overlay/Loader")
 _noProjectsView = NodePath("../../../Overlay/NoRecents")
-_summaryLabel = NodePath("../../../../../../RecentHeader/ProjectSummary")
-_refreshButton = NodePath("../../../../../../RecentHeader/Refresh")
+_summaryLabel = NodePath("../../../../../../Footer/ProjectSummary")
+_refreshButton = NodePath("../../../../../../Filters/Refresh")
+_searchInput = NodePath("../../../../../../Filters/Search")
+_sortFilter = NodePath("../../../../../../Filters/Sort")
+_emptyTitle = NodePath("../../../Overlay/NoRecents/Title")
+_emptyHint = NodePath("../../../Overlay/NoRecents/Hint")
 
 [node name="Overlay" type="Control" parent="Page/Body/Main/MainMargin/MainContent/WorldPanel/WorldMargin/WorldArea" unique_id=521661821]
 layout_mode = 1
@@ -722,129 +433,168 @@ stretch_mode = 5
 [node name="Title" type="Label" parent="Page/Body/Main/MainMargin/MainContent/WorldPanel/WorldMargin/WorldArea/Overlay/NoRecents" unique_id=1160199618]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.82, 0.83, 0.87, 1)
-theme_override_fonts/font = ExtResource("12_semibold")
 theme_override_font_sizes/font_size = 14
 text = "Nothing here yet"
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="Hint" type="Label" parent="Page/Body/Main/MainMargin/MainContent/WorldPanel/WorldMargin/WorldArea/Overlay/NoRecents" unique_id=454438048]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.53, 0.54, 0.59, 0.82)
-theme_override_fonts/font = ExtResource("11_regular")
+theme_type_variation = &"CreatorMutedLabel"
 theme_override_font_sizes/font_size = 11
 text = "Create a world, open a local project, or sign in to access BrickVerse Cloud."
 horizontal_alignment = 1
+autowrap_mode = 3
 
-[node name="Copyright" type="Label" parent="Page/Body/Main/MainMargin/MainContent" unique_id=2146916958]
+[node name="Footer" type="HBoxContainer" parent="Page/Body/Main/MainMargin/MainContent" unique_id=465434902]
+custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.41, 0.42, 0.47, 0.56)
-theme_override_fonts/font = ExtResource("11_regular")
-theme_override_font_sizes/font_size = 9
-text = "© Meta Games LLC"
-horizontal_alignment = 2
+
+[node name="ProjectSummary" type="Label" parent="Page/Body/Main/MainMargin/MainContent/Footer" unique_id=1048759255]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"CreatorMutedLabel"
+vertical_alignment = 1
+
+[node name="Open" type="Button" parent="Page/Body/Main/MainMargin/MainContent/Footer" unique_id=1158039269]
+custom_minimum_size = Vector2(168, 36)
+layout_mode = 2
+theme_type_variation = &"CreatorPrimaryButton"
+disabled = true
+text = "Open selected"
+
+[node name="Templates" type="VBoxContainer" parent="Page/Body/Main/MainMargin/MainContent" unique_id=729785860]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Title" type="Label" parent="Page/Body/Main/MainMargin/MainContent/Templates" unique_id=1216411002]
+custom_minimum_size = Vector2(0, 70)
+layout_mode = 2
+theme_type_variation = &"CreatorSection"
+text = "Start from a template"
+vertical_alignment = 1
+
+[node name="Cards" type="HFlowContainer" parent="Page/Body/Main/MainMargin/MainContent/Templates" unique_id=492384253]
+layout_mode = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 16
+
+[node name="InfoGap" type="Control" parent="Page/Body/Main/MainMargin/MainContent" unique_id=1966116449]
+custom_minimum_size = Vector2(0, 59)
+layout_mode = 2
+
+[node name="Info" type="Label" parent="Page/Body/Main/MainMargin/MainContent" unique_id=1904947461]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.722, 0.788, 0.886, 1)
+text = "Local projects are available offline. Cloud projects sync when connected."
+vertical_alignment = 1
 
 [node name="CloudContent" type="VBoxContainer" parent="Page/Body/Main/MainMargin" unique_id=783450101]
 visible = false
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 0
 
 [node name="CloudHeader" type="HBoxContainer" parent="Page/Body/Main/MainMargin/CloudContent" unique_id=783450102]
-custom_minimum_size = Vector2(0, 54)
+custom_minimum_size = Vector2(0, 88)
 layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="Copy" type="VBoxContainer" parent="Page/Body/Main/MainMargin/CloudContent/CloudHeader" unique_id=783450103]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 0
 
 [node name="Title" type="Label" parent="Page/Body/Main/MainMargin/CloudContent/CloudHeader/Copy" unique_id=783450104]
+custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
+theme_type_variation = &"CreatorHeading"
 theme_override_colors/font_color = Color(0.96, 0.96, 0.98, 1)
-theme_override_fonts/font = ExtResource("13_bold")
-theme_override_font_sizes/font_size = 22
-text = "Cloud projects"
+text = "Cloud places"
 
 [node name="Hint" type="Label" parent="Page/Body/Main/MainMargin/CloudContent/CloudHeader/Copy" unique_id=783450105]
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.56, 0.61, 0.78)
-theme_override_fonts/font = ExtResource("11_regular")
-theme_override_font_sizes/font_size = 11
-text = "Published and unpublished worlds owned by you or guilds you can edit"
-
-[node name="Summary" type="Label" parent="Page/Body/Main/MainMargin/CloudContent/CloudHeader" unique_id=783450106]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.56, 0.61, 0.78)
-theme_override_fonts/font = ExtResource("11_regular")
-theme_override_font_sizes/font_size = 10
-text = "Loading projects…"
+theme_type_variation = &"CreatorMutedLabel"
+theme_override_font_sizes/font_size = 13
+text = "Manage places in your BrickVerse workspace."
 vertical_alignment = 1
+autowrap_mode = 3
 
-[node name="Refresh" type="Button" parent="Page/Body/Main/MainMargin/CloudContent/CloudHeader" unique_id=783450107]
-custom_minimum_size = Vector2(82, 36)
+[node name="Filters" type="HFlowContainer" parent="Page/Body/Main/MainMargin/CloudContent" unique_id=783450108]
+custom_minimum_size = Vector2(0, 35)
 layout_mode = 2
-mouse_default_cursor_shape = 2
-theme_override_fonts/font = ExtResource("12_semibold")
-theme_override_font_sizes/font_size = 11
-theme_override_styles/normal = SubResource("IconButton")
-theme_override_styles/pressed = SubResource("IconButtonHover")
-theme_override_styles/hover = SubResource("IconButtonHover")
-text = "Refresh"
-
-[node name="Filters" type="HBoxContainer" parent="Page/Body/Main/MainMargin/CloudContent" unique_id=783450108]
-custom_minimum_size = Vector2(0, 42)
-layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/h_separation = 12
 
 [node name="Search" type="LineEdit" parent="Page/Body/Main/MainMargin/CloudContent/Filters" unique_id=783450109]
-custom_minimum_size = Vector2(280, 40)
+custom_minimum_size = Vector2(170, 35)
 layout_mode = 2
 size_flags_horizontal = 3
-placeholder_text = "Search projects, descriptions, or owners…"
+placeholder_text = "Search places"
 clear_button_enabled = true
 
-[node name="Owner" type="OptionButton" parent="Page/Body/Main/MainMargin/CloudContent/Filters" unique_id=783450110]
-custom_minimum_size = Vector2(150, 40)
+[node name="Sort" type="OptionButton" parent="Page/Body/Main/MainMargin/CloudContent/Filters" unique_id=783450112]
+custom_minimum_size = Vector2(225, 35)
 layout_mode = 2
+selected = 0
+item_count = 3
+popup/item_0/text = "Last modified"
+popup/item_0/id = 0
+popup/item_1/text = "Name"
+popup/item_1/id = 1
+popup/item_2/text = "Newest created"
+popup/item_2/id = 2
+
+[node name="Owner" type="OptionButton" parent="Page/Body/Main/MainMargin/CloudContent/Filters" unique_id=783450110]
+custom_minimum_size = Vector2(190, 35)
+layout_mode = 2
+selected = 0
 item_count = 1
 popup/item_0/text = "All owners"
 popup/item_0/id = 0
-selected = 0
+
+[node name="Refresh" type="Button" parent="Page/Body/Main/MainMargin/CloudContent/Filters" unique_id=783450107]
+custom_minimum_size = Vector2(205, 35)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 11
+text = "Refresh"
 
 [node name="Status" type="OptionButton" parent="Page/Body/Main/MainMargin/CloudContent/Filters" unique_id=783450111]
-custom_minimum_size = Vector2(150, 40)
+visible = false
+custom_minimum_size = Vector2(190, 35)
 layout_mode = 2
-item_count = 3
+selected = 0
+item_count = 6
 popup/item_0/text = "All projects"
 popup/item_0/id = 0
 popup/item_1/text = "Downloaded"
 popup/item_1/id = 1
 popup/item_2/text = "Cloud only"
 popup/item_2/id = 2
-selected = 0
+popup/item_3/text = "Draft"
+popup/item_3/id = 3
+popup/item_4/text = "Published"
+popup/item_4/id = 4
+popup/item_5/text = "Private"
+popup/item_5/id = 5
 
-[node name="Sort" type="OptionButton" parent="Page/Body/Main/MainMargin/CloudContent/Filters" unique_id=783450112]
-custom_minimum_size = Vector2(150, 40)
+[node name="Gap" type="Control" parent="Page/Body/Main/MainMargin/CloudContent" unique_id=1815664608]
+custom_minimum_size = Vector2(0, 21)
 layout_mode = 2
-item_count = 3
-popup/item_0/text = "Recently updated"
-popup/item_0/id = 0
-popup/item_1/text = "Name"
-popup/item_1/id = 1
-popup/item_2/text = "Newest created"
-popup/item_2/id = 2
-selected = 0
+
+[node name="Columns" type="HBoxContainer" parent="Page/Body/Main/MainMargin/CloudContent" unique_id=696265446]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+theme_override_constants/separation = 0
 
 [node name="CloudPanel" type="PanelContainer" parent="Page/Body/Main/MainMargin/CloudContent" unique_id=783450113]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_styles/panel = SubResource("WorldPanel")
+theme_override_styles/panel = SubResource("Transparent")
 
 [node name="Margin" type="MarginContainer" parent="Page/Body/Main/MainMargin/CloudContent/CloudPanel" unique_id=783450114]
 layout_mode = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 14
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 14
 
 [node name="Area" type="Control" parent="Page/Body/Main/MainMargin/CloudContent/CloudPanel/Margin" unique_id=783450115]
 layout_mode = 2
@@ -863,21 +613,19 @@ vertical_scroll_mode = 2
 [node name="GridMargin" type="MarginContainer" parent="Page/Body/Main/MainMargin/CloudContent/CloudPanel/Margin/Area/Scroll" unique_id=783450117]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 8
 
 [node name="List" type="HFlowContainer" parent="Page/Body/Main/MainMargin/CloudContent/CloudPanel/Margin/Area/Scroll/GridMargin" unique_id=783450118 node_paths=PackedStringArray("_loader", "_noProjectsView", "_summaryLabel", "_refreshButton", "_searchInput", "_ownerFilter", "_statusFilter", "_sortFilter", "_emptyTitle", "_emptyHint")]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/h_separation = 14
-theme_override_constants/v_separation = 14
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 4
 script = ExtResource("8_recents")
 _cloudOnly = true
 _loader = NodePath("../../../Overlay/Loader")
 _noProjectsView = NodePath("../../../Overlay/Empty")
-_summaryLabel = NodePath("../../../../../../CloudHeader/Summary")
-_refreshButton = NodePath("../../../../../../CloudHeader/Refresh")
+_summaryLabel = NodePath("../../../../../../Footer/Summary")
+_refreshButton = NodePath("../../../../../../Filters/Refresh")
 _searchInput = NodePath("../../../../../../Filters/Search")
 _ownerFilter = NodePath("../../../../../../Filters/Owner")
 _statusFilter = NodePath("../../../../../../Filters/Status")
@@ -932,15 +680,34 @@ stretch_mode = 5
 [node name="Title" type="Label" parent="Page/Body/Main/MainMargin/CloudContent/CloudPanel/Margin/Area/Overlay/Empty" unique_id=783450123]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.82, 0.83, 0.87, 1)
-theme_override_fonts/font = ExtResource("12_semibold")
 theme_override_font_sizes/font_size = 14
 text = "No cloud projects"
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="Hint" type="Label" parent="Page/Body/Main/MainMargin/CloudContent/CloudPanel/Margin/Area/Overlay/Empty" unique_id=783450124]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.53, 0.54, 0.59, 0.82)
-theme_override_fonts/font = ExtResource("11_regular")
+theme_type_variation = &"CreatorMutedLabel"
 theme_override_font_sizes/font_size = 11
 text = "Published and unpublished editable worlds will appear here."
 horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Footer" type="HBoxContainer" parent="Page/Body/Main/MainMargin/CloudContent" unique_id=335346990]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+
+[node name="Summary" type="Label" parent="Page/Body/Main/MainMargin/CloudContent/Footer" unique_id=783450106]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"CreatorMutedLabel"
+theme_override_font_sizes/font_size = 12
+text = "Loading projects…"
+vertical_alignment = 1
+
+[node name="Open" type="Button" parent="Page/Body/Main/MainMargin/CloudContent/Footer" unique_id=1017312761]
+custom_minimum_size = Vector2(168, 36)
+layout_mode = 2
+theme_type_variation = &"CreatorPrimaryButton"
+disabled = true
+text = "Open selected"

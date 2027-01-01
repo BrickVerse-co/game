@@ -129,6 +129,7 @@ public sealed partial class World : Instance
 	public CollectionService CollectionService =>
 		FindChild<CollectionService>("CollectionService")!;
 	public DebrisService Debris => FindChild<DebrisService>("Debris")!;
+	public CloudworksService Cloudworks => FindChild<CloudworksService>("Cloudworks")!;
 	public RunService RunService => FindChild<RunService>("RunService")!;
 	public SchedulerService Scheduler => FindChild<SchedulerService>("Scheduler")!;
 	public ObjectPoolService ObjectPool => FindChild<ObjectPoolService>("ObjectPool")!;
@@ -378,7 +379,8 @@ public sealed partial class World : Instance
 		base.Init();
 		SetProcess(true);
 #if CREATOR
-		Properties.Singleton?.Insert(this);
+		if (SessionType == SessionTypeEnum.Creator)
+			Properties.Singleton?.Insert(this);
 #endif
 		if (SessionType == SessionTypeEnum.Client)
 		{
@@ -666,9 +668,10 @@ public sealed partial class World : Instance
 		if (WorldInfo.HasValue)
 		{
 			// Set Window title to game name
-			DisplayServer.WindowSetTitle(
-				$"{TitleEllipsis(WorldInfo.Value.Name, 50)} - BrickVerse v{Globals.AppVersion}"
-			);
+			if (Entry?.IsEmbeddedTest != true)
+				DisplayServer.WindowSetTitle(
+					$"{TitleEllipsis(WorldInfo.Value.Name, 50)} - BrickVerse v{Globals.AppVersion}"
+				);
 			WorldInfoReady?.Invoke(WorldInfo.Value);
 
 			// Update world properties
@@ -857,6 +860,13 @@ public sealed partial class World : Instance
 			debrisService = Globals.LoadInstance<DebrisService>(Root);
 			debrisService.NameOverride = "Debris";
 			debrisService.NetworkParent = this;
+		}
+
+		if (FindChild<CloudworksService>("Cloudworks") == null)
+		{
+			var cloud = Globals.LoadInstance<CloudworksService>(Root);
+			cloud.NameOverride = "Cloudworks";
+			cloud.NetworkParent = this;
 		}
 
 		RunService? runService = FindChild<RunService>("RunService");

@@ -87,6 +87,7 @@ public sealed partial class FindInFilesPopup : PopupWindowBase
 	public override void _Ready()
 	{
 		_searchButton.Pressed += Search;
+		CreatorSearch.Configure(_query);
 		_query.TextSubmitted += _ => Search();
 		_results.ItemActivated += OpenResult;
 		_replaceSelectedButton.Pressed += ReplaceSelected;

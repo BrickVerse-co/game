@@ -19,6 +19,14 @@ public partial class CoreUIRoot : CanvasLayer
 {
 	public static CoreUIRoot Singleton { get; private set; } = null!;
 
+	internal static CoreUIRoot For(Node node)
+	{
+		for (Node? parent = node; parent != null; parent = parent.GetParent())
+			if (parent is CoreUIRoot core)
+				return core;
+		return Singleton;
+	}
+
 	public CoreUIRoot()
 	{
 		Singleton = this;
@@ -112,6 +120,8 @@ public partial class CoreUIRoot : CanvasLayer
 	public override void _ExitTree()
 	{
 		Service.CtrlLockCursorChanged.Disconnect(OnCtrlLockCursorChanged);
+		if (Singleton == this)
+			Singleton = null!;
 		base._ExitTree();
 	}
 
