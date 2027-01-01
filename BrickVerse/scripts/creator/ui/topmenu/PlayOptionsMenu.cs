@@ -64,7 +64,7 @@ public partial class PlayOptionsMenu : Control
 
 	public override void _Ready()
 	{
-		var playArea = GetNode<HBoxContainer>("../../../../../../Ribbon/Layout/Play");
+		var playArea = GetNode<HBoxContainer>("../../../../../../../Ribbon/Layout/Play");
 		foreach (Button button in new[] { _playBtn, _stopBtn, _playAtCamBtn })
 		{
 			button.Reparent(playArea, false);

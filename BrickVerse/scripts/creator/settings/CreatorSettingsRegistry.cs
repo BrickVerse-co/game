@@ -100,6 +100,20 @@ public static class CreatorSettingsRegistry
 
 		// Creator
 		defs.Add(
+			CreatorSettingKeys.Creator.BorderlessWindow,
+			new SettingDef<bool>
+			{
+				Key = CreatorSettingKeys.Creator.BorderlessWindow,
+				SectionKey = "creator",
+				Label = "Borderless window",
+				Description = "Use the Creator toolbar for window controls. Drag the project title to move the window.",
+				ValueKind = SettingValueKind.Bool,
+				ControlKind = SettingControlKind.Toggle,
+				DefaultValue = true,
+			}
+		);
+
+		defs.Add(
 			CreatorSettingKeys.Creator.SoundEffectsEnabled,
 			new SettingDef<bool>
 			{

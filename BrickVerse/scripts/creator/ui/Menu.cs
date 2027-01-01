@@ -971,6 +971,13 @@ public sealed partial class Menu : PanelContainer
 			]
 		);
 
+		_menus.Add(
+			new() { Title = "Painter" },
+			[
+				new MenuButtonItem { Text = "Pixel painter...", Pressed = PixelPainter.Open },
+			]
+		);
+
 		// Keep the complete dock and development commands accessible under View and Tools.
 		void MergeCommands(string group, string destination)
 		{
@@ -982,8 +989,8 @@ public sealed partial class Menu : PanelContainer
 		}
 		MergeCommands("Dock", "View");
 		MergeCommands("Dev", "Tools");
-		_menuButtons = GetNode<Control>("ScrollContainer/Layout/MenuButtons");
-		_topRightLayout = GetNode<HBoxContainer>("ScrollContainer/Layout/Margin/Layout");
+		_menuButtons = GetNode<Control>("Row/ScrollContainer/Layout/MenuButtons");
+		_topRightLayout = GetNode<HBoxContainer>("Row/ScrollContainer/Layout/Margin/Layout");
 		var publish = new Button
 		{
 			Text = "Publish",
@@ -994,10 +1001,11 @@ public sealed partial class Menu : PanelContainer
 		};
 		publish.Pressed += PublishCurrentWorld;
 		_topRightLayout.AddChild(publish);
-		var account = new CreatorToolbarUserChip();
+		var account = new CreatorToolbarUserChip { Compact = true };
 		_topRightLayout.AddChild(account);
 		_topRightLayout.GetNode<Menus.PlayOptionsMenu>("PlayOptions").AddAccountActions(account);
-		var title = GetNode<Label>("ScrollContainer/Layout/Project");
+		var title = GetNode<Label>("Row/ScrollContainer/Layout/Project");
+		GetNode<HBoxContainer>("Row").AddChild(new CreatorWindowControls(title));
 		void UpdateTitle(Control? current)
 		{
 			string project = CreatorService.CurrentSession?.Metadata.ProjectName ?? "";

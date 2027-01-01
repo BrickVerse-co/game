@@ -1,7 +1,7 @@
 {
-  "id": "creator-2026-12-31-studio-cloudworks",
+  "id": "creator-2026-12-31-studio-cloudworks-2",
   "title": "What's new in BrickVerse Creator",
-  "subtitle": "Explore the redesigned studio, export a desktop client, and build a multiplayer menu with Cloudworks.",
+  "subtitle": "Explore the redesigned studio, record Clips, export desktop games, and build multiplayer experiences with Cloudworks.",
   "date": "December 31, 2026",
   "sections": [
     {
@@ -9,17 +9,42 @@
       "body": "The toolbar, Explorer, and property panels have a new look.",
       "items": [
         "Updated icons and Inter typography make tools and labels easier to scan.",
-        "The workspace adapts to narrower windows, with collapsible panels to make room for the viewport.",
-        "Search fields and part previews have been refreshed, along with the Team Create collaborator panel."
+        "The workspace adapts to narrower windows, with collapsible panels and dock controls to make room for the viewport.",
+        "The startup screen and project browser make recent and local projects easier to find, including projects in selected folders.",
+        "The Explorer, property inspector, search fields, part previews, terrain tools, and project creation screens have been refreshed.",
+        "Use the inspector to view, add, edit, and remove instance attributes.",
+        "The expanded Toolbox offers grid and list views alongside asset search and browsing.",
+        "Quick snapping controls include presets and custom move and rotation increments; play controls include player count and Play here."
+      ]
+    },
+    {
+      "title": "Collaboration and diagnostics",
+      "body": "Manage access and find problems without leaving Creator.",
+      "items": [
+        "For published worlds, owners and co-owners can invite collaborators, change roles, and remove access from the Team Create members panel.",
+        "Filter runtime messages by client or server and severity, pause the view, and copy visible messages.",
+        "A separate diagnostics view collects errors and warnings, with filtering and links to traces.",
+        "Pasting Luau into the console now asks you to review the code and confirm that you trust it."
+      ]
+    },
+    {
+      "title": "Record BrickVerse Clips",
+      "body": "Capture and share portrait recordings from Creator or the desktop game menu.",
+      "items": [
+        "Record up to 90 seconds of portrait video with experience audio; microphone and voice chat are not included.",
+        "Recordings are saved locally as WebM files. The encoder is prepared when you finish a recording.",
+        "Open Clip Studio to edit and publish, reveal the recording in your file manager, or continue in your browser."
       ]
     },
     {
       "title": "Export a desktop client",
       "body": "Open Export client and choose how players will connect.",
       "items": [
+        "Build for Windows, macOS, or Linux, or export a portable package without a player.",
         "Choose Offline for local play without an account, BrickVerse for managed servers, or Own server for your own network.",
-        "Distribute the build directly or generate a SteamPipe build definition or Epic BuildPatchTool upload script.",
-        "Review the Exported World Policies before signing your build."
+        "Creator can download the stable runtime, scan required assets, save export settings locally, and optionally sign the executable.",
+        "Each export requires online authorization, an active ID-verified Creator account, and acceptance of the Exported World Policies; linked worlds also require publishing access.",
+        "Exported packages are signed and verified by matching runtimes. Older unsigned packages need a fresh export."
       ]
     },
     {
@@ -28,8 +53,30 @@
       "items": [
         "Publish your world, then enable Cloudworks under General in the BrickVerse export settings.",
         "Use Cloudworks.IsMenu in client scripts to show your menu before gameplay starts.",
-        "Create a lobby with CreateLobbyAsync or join by invite code with JoinLobbyAsync. Keep game rules on the server.",
+        "Create or join invite-code lobbies, browse listed rooms, set ready status, and let the host lock rooms, remove members, and start matchmaking.",
+        "Guests refresh the lobby to follow the host to the assigned server; keep game rules and secrets on the server.",
+        "For your own server, use the Cloudworks packet API with a trusted WebSocket or DTLS endpoint and provide your own authentication and networking protocol.",
         "Export again after changing the packaged menu."
+      ]
+    },
+    {
+      "title": "Steam and Epic distribution",
+      "body": "Prepare store builds independently of your networking choice.",
+      "items": [
+        "Distribute directly or generate a SteamPipe build definition or Epic BuildPatchTool upload script; publishing and release approval remain in the partner dashboard.",
+        "Save store metadata with your export and optionally include a separately built Windows x64 Steamworks or Epic Online Services bridge.",
+        "The optional Steam integration supports parties, invitations, presence, achievements, and sharing a BrickVerse room code; Epic integration provides account sign-in and the friends overlay.",
+        "Native store SDKs and publishing credentials are not bundled. Store identities are not a substitute for game authentication."
+      ]
+    },
+    {
+      "title": "Runtime and release reliability",
+      "body": "Behind-the-scenes fixes improve server startup, compatibility, and release builds.",
+      "items": [
+        "Server runtimes can start in a warm pool and wait for a world assignment before hosting.",
+        "Network revision reporting and build configuration improve compatibility handling for older clients.",
+        "Dedicated servers avoid loading clothing resources, and desktop builds include fixes for Windows exports and macOS client assembly hashes.",
+        "Client, Creator, server, and API documentation publishing workflows have been updated."
       ]
     }
   ],

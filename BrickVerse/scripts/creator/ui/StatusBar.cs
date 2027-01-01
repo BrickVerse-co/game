@@ -33,29 +33,23 @@ public partial class StatusBar : Control
 		CreatorService.Interface.StatusBar = this;
 		var metrics = GetNode<Label>("Labels/Metrics");
 		var connection = GetNode<Label>("Labels/Connection");
-		var wifi = new TextureRect
-		{
-			Texture = GD.Load<Texture2D>("res://assets/textures/creator/lucide/wifi.svg"),
-			CustomMinimumSize = new(16, 16), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-			SizeFlagsVertical = SizeFlags.ShrinkCenter,
-		};
 		var labels = GetNode<HBoxContainer>("Labels");
-		labels.AddChild(new Control { CustomMinimumSize = new(100, 0) });
-		labels.AddChild(wifi);
+		labels.AddThemeConstantOverride("separation", 12);
 		metrics.AddThemeFontSizeOverride("font_size", 11);
 		_versionLabel.AddThemeFontSizeOverride("font_size", 11);
-		var timer = new Timer { WaitTime = 1, Autostart = true, IgnoreTimeScale = true };
-		timer.Timeout += () =>
+		void UpdateIndicators()
 		{
 			var team = TeamCreate.TeamCreateService.Instance;
 			connection.Text = team?.Connected == true ? "●   Team Create connected"
 				: team?.TeamCreateEnabled == true ? "●   Team Create connecting" : "●   Local session";
 			connection.AddThemeColorOverride("font_color", new Color(team?.Connected == true ? "8FC6A6" : "A3A5AB"));
-			wifi.Modulate = connection.GetThemeColor("font_color");
-			wifi.TooltipText = connection.Text;
+			connection.TooltipText = team?.LastConnectionError ?? "";
 			double memory = Performance.GetMonitor(Performance.Monitor.MemoryStatic) / 1073741824.0;
 			metrics.Text = $"{Engine.GetFramesPerSecond()} FPS   •   {memory:N1} GB";
-		};
+		}
+		UpdateIndicators();
+		var timer = new Timer { WaitTime = 1, Autostart = true, IgnoreTimeScale = true };
+		timer.Timeout += UpdateIndicators;
 		AddChild(timer);
 		_versionLabel.Text = $"Editor {Globals.AppVersion}";
 		_versionLabel.TooltipText = string.IsNullOrWhiteSpace(Globals.BuildCommit)

@@ -20,6 +20,7 @@ public sealed partial class CreatorToolbarUserChip : HBoxContainer
 
 	private readonly SystemNetHttp.HttpClient _http = new();
 
+	public bool Compact { get; init; }
 	private TextureRect _avatar = null!;
 	private TextureRect _badge = null!;
 	private MenuButton _usernameMenu = null!;
@@ -106,7 +107,17 @@ public sealed partial class CreatorToolbarUserChip : HBoxContainer
 		};
 
 		AddChild(_badge);
-		AddChild(_avatar);
+		if (Compact)
+		{
+			_usernameMenu.CustomMinimumSize = new(AvatarSize, AvatarSize);
+			_avatar.MouseFilter = MouseFilterEnum.Ignore;
+			_usernameMenu.AddChild(_avatar);
+			_avatar.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		}
+		else
+		{
+			AddChild(_avatar);
+		}
 		AddChild(_usernameMenu);
 	}
 
@@ -141,7 +152,7 @@ public sealed partial class CreatorToolbarUserChip : HBoxContainer
 		OpenIdUserInfoResponse? openId = CreatorAPI.CurrentUserInfo;
 
 		string username = ResolveUsername(identity, openId);
-		_usernameMenu.Text = username;
+		_usernameMenu.Text = Compact ? "" : username;
 		_usernameMenu.TooltipText = username;
 		TooltipText = username;
 		UpdateMenuState();

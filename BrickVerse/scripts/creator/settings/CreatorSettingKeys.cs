@@ -16,6 +16,7 @@ public static class CreatorSettingKeys
 		public const string ShowWhatsNew = "creator.show_whats_new";
 		public const string ShowUpdateNotifications = "creator.show_update_notifications";
 		public const string PlayTestPresentation = "creator.play_test_presentation";
+		public const string BorderlessWindow = "creator.borderless_window";
 		public const string SoundEffectsEnabled = "creator.sound_effects_enabled";
 		public const string BuildParticlesEnabled = "creator.build_particles_enabled";
 		public const string SoundEffectsVolume = "creator.sound_effects_volume";

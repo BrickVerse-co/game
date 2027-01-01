@@ -134,24 +134,29 @@ mouse_filter = 2
 theme_type_variation = &"CreatorTopBarPanel"
 script = ExtResource("1_qdfx8")
 
-[node name="ScrollContainer" type="ScrollContainer" parent="GUI/Menu" unique_id=1994715924]
+[node name="Row" type="HBoxContainer" parent="GUI/Menu"]
 layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ScrollContainer" type="ScrollContainer" parent="GUI/Menu/Row" unique_id=1994715924]
+layout_mode = 2
+size_flags_horizontal = 3
 follow_focus = true
 horizontal_scroll_mode = 3
 vertical_scroll_mode = 0
 
-[node name="Layout" type="HBoxContainer" parent="GUI/Menu/ScrollContainer" unique_id=794089442]
+[node name="Layout" type="HBoxContainer" parent="GUI/Menu/Row/ScrollContainer" unique_id=794089442]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/separation = 8
 
-[node name="MenuButtons" type="HBoxContainer" parent="GUI/Menu/ScrollContainer/Layout" unique_id=1566220411]
+[node name="MenuButtons" type="HBoxContainer" parent="GUI/Menu/Row/ScrollContainer/Layout" unique_id=1566220411]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="BV" type="MenuButton" parent="GUI/Menu/ScrollContainer/Layout/MenuButtons" unique_id=584138618]
+[node name="BV" type="MenuButton" parent="GUI/Menu/Row/ScrollContainer/Layout/MenuButtons" unique_id=584138618]
 custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
 focus_mode = 2
@@ -165,7 +170,7 @@ popup/item_0/id = 0
 popup/item_1/text = "Show Splash Screen"
 popup/item_1/id = 1
 
-[node name="ProductName" type="Label" parent="GUI/Menu/ScrollContainer/Layout/MenuButtons" unique_id=954598067]
+[node name="ProductName" type="Label" parent="GUI/Menu/Row/ScrollContainer/Layout/MenuButtons" unique_id=954598067]
 custom_minimum_size = Vector2(0, 0)
 layout_mode = 2
 theme_type_variation = &"CreatorDockHeaderLabel"
@@ -173,26 +178,26 @@ theme_override_font_sizes/font_size = 14
 text = "Creator"
 vertical_alignment = 1
 
-[node name="Project" type="Label" parent="GUI/Menu/ScrollContainer/Layout" unique_id=1740259791]
+[node name="Project" type="Label" parent="GUI/Menu/Row/ScrollContainer/Layout" unique_id=1740259791]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"CreatorMutedLabel"
 horizontal_alignment = 1
 text_overrun_behavior = 3
 
-[node name="Margin" type="MarginContainer" parent="GUI/Menu/ScrollContainer/Layout" unique_id=1215927633]
+[node name="Margin" type="MarginContainer" parent="GUI/Menu/Row/ScrollContainer/Layout" unique_id=1215927633]
 layout_mode = 2
 theme_override_constants/margin_left = 8
 theme_override_constants/margin_top = 2
-theme_override_constants/margin_right = 4
+theme_override_constants/margin_right = 0
 theme_override_constants/margin_bottom = 2
 
-[node name="Layout" type="HBoxContainer" parent="GUI/Menu/ScrollContainer/Layout/Margin" unique_id=1723129618]
+[node name="Layout" type="HBoxContainer" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin" unique_id=1723129618]
 layout_mode = 2
 size_flags_horizontal = 3
 alignment = 2
 
-[node name="PlayOptions" type="PanelContainer" parent="GUI/Menu/ScrollContainer/Layout/Margin/Layout" unique_id=1850775813 node_paths=PackedStringArray("_playBtn", "_playAtCamBtn", "_stopBtn", "_collaborateBtn", "_sessionBtn", "_sessionMembers", "_betaFeaturesBtn", "_notificationsBtn", "_internetStatusIcon", "_teamCreateStatusIcon", "_playerCountOption")]
+[node name="PlayOptions" type="PanelContainer" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout" unique_id=1850775813 node_paths=PackedStringArray("_playBtn", "_playAtCamBtn", "_stopBtn", "_collaborateBtn", "_sessionBtn", "_sessionMembers", "_betaFeaturesBtn", "_notificationsBtn", "_internetStatusIcon", "_teamCreateStatusIcon", "_playerCountOption")]
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxEmpty_2qwc1")
 script = ExtResource("5_c7ht3")
@@ -208,10 +213,10 @@ _internetStatusIcon = NodePath("Layout/InternetStatus")
 _teamCreateStatusIcon = NodePath("Layout/TeamCreateStatus")
 _playerCountOption = NodePath("Layout/PlayerCount")
 
-[node name="Layout" type="HBoxContainer" parent="GUI/Menu/ScrollContainer/Layout/Margin/Layout/PlayOptions" unique_id=438009992]
+[node name="Layout" type="HBoxContainer" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions" unique_id=438009992]
 layout_mode = 2
 
-[node name="TeamCreateStatus" type="TextureRect" parent="GUI/Menu/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=313214770]
+[node name="TeamCreateStatus" type="TextureRect" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=313214770]
 self_modulate = Color(0.937255, 0.34902, 0.435294, 1)
 custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
@@ -221,7 +226,7 @@ texture = ExtResource("8_rf4nr")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="InternetStatus" type="TextureRect" parent="GUI/Menu/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=606682188]
+[node name="InternetStatus" type="TextureRect" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=606682188]
 self_modulate = Color(0.937255, 0.34902, 0.435294, 1)
 custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
@@ -231,7 +236,7 @@ texture = ExtResource("9_63i7m")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Session" type="Button" parent="GUI/Menu/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=432594958]
+[node name="Session" type="Button" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=432594958]
 custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
 tooltip_text = "View Team Create session and collaborator cameras"
@@ -244,12 +249,12 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_2qwc1")
 icon = ExtResource("10_1ror0")
 flat = true
 
-[node name="SessionMembers" type="HBoxContainer" parent="GUI/Menu/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=232219476]
+[node name="SessionMembers" type="HBoxContainer" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=232219476]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = -5
 
-[node name="BetaFeatures" type="Button" parent="GUI/Menu/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=618285065]
+[node name="BetaFeatures" type="Button" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=618285065]
 custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
 tooltip_text = "Enroll in Creator beta features"
@@ -262,7 +267,7 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_2qwc1")
 icon = ExtResource("7_beta")
 flat = true
 
-[node name="Notifications" type="Button" parent="GUI/Menu/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=102033858]
+[node name="Notifications" type="Button" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=102033858]
 custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
 tooltip_text = "Notifications"
@@ -275,7 +280,7 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_2qwc1")
 icon = ExtResource("12_6g01s")
 flat = true
 
-[node name="Collaborate" type="Button" parent="GUI/Menu/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=1348821769]
+[node name="Collaborate" type="Button" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=1348821769]
 custom_minimum_size = Vector2(116, 28)
 layout_mode = 2
 size_flags_vertical = 4
@@ -283,20 +288,20 @@ tooltip_text = "Manage Team Create collaborators"
 text = "Collaborate"
 icon = ExtResource("luc_users")
 
-[node name="Play" type="Button" parent="GUI/Menu/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=1354859142]
+[node name="Play" type="Button" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=1354859142]
 custom_minimum_size = Vector2(30, 0)
 layout_mode = 2
 tooltip_text = "Play Test"
 text = "Play"
 icon = ExtResource("luc_play")
 
-[node name="PlayAtCam" type="Button" parent="GUI/Menu/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=816052539]
+[node name="PlayAtCam" type="Button" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=816052539]
 clip_children = 2
 custom_minimum_size = Vector2(30, 0)
 layout_mode = 2
 tooltip_text = "Play Here"
 
-[node name="TextureRect" type="TextureRect" parent="GUI/Menu/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout/PlayAtCam" unique_id=1384316408]
+[node name="TextureRect" type="TextureRect" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout/PlayAtCam" unique_id=1384316408]
 self_modulate = Color(0.30980393, 0.9098039, 0.5137255, 1)
 custom_minimum_size = Vector2(16, 20)
 layout_mode = 1
@@ -312,7 +317,7 @@ texture = ExtResource("5_imygl")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="TextureRect2" type="TextureRect" parent="GUI/Menu/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout/PlayAtCam" unique_id=156114924]
+[node name="TextureRect2" type="TextureRect" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout/PlayAtCam" unique_id=156114924]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -328,7 +333,7 @@ texture = ExtResource("8_q8usk")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="PlayerCount" type="OptionButton" parent="GUI/Menu/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=1993994925]
+[node name="PlayerCount" type="OptionButton" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=1993994925]
 custom_minimum_size = Vector2(20, 0)
 layout_mode = 2
 alignment = 1
@@ -342,7 +347,7 @@ popup/item_2/id = 3
 popup/item_3/text = "4 Players"
 popup/item_3/id = 4
 
-[node name="Stop" type="Button" parent="GUI/Menu/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=1844910087]
+[node name="Stop" type="Button" parent="GUI/Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions/Layout" unique_id=1844910087]
 visible = false
 custom_minimum_size = Vector2(30, 0)
 layout_mode = 2
@@ -2363,7 +2368,6 @@ layout_mode = 2
 mouse_filter = 2
 
 [node name="Connection" type="Label" parent="GUI/Footer/Labels" unique_id=1076000663]
-custom_minimum_size = Vector2(270, 0)
 layout_mode = 2
 theme_type_variation = &"CreatorMutedLabel"
 theme_override_font_sizes/font_size = 11

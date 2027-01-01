@@ -178,6 +178,7 @@ public partial class CreatorInterface : Control, IScriptObject
 		ApplyThemeMode();
 		GetTree().NodeAdded += OnSceneTreeNodeAdded;
 		ApplyUIScale();
+		ApplyWindowFrame();
 		ApplyFullscreen();
 		ApplyVSync();
 		ApplyFpsCap();
@@ -201,6 +202,9 @@ public partial class CreatorInterface : Control, IScriptObject
 		{
 			case CreatorSettingKeys.Interface.UiScale:
 				ApplyUIScale();
+				break;
+			case CreatorSettingKeys.Creator.BorderlessWindow:
+				ApplyWindowFrame();
 				break;
 			case SharedSettingKeys.Display.Fullscreen:
 				ApplyFullscreen();
@@ -380,6 +384,17 @@ public partial class CreatorInterface : Control, IScriptObject
 		float finalScale = baseUIScale * osScale;
 
 		GetWindow().ContentScaleFactor = finalScale;
+	}
+
+	private static void ApplyWindowFrame()
+	{
+		if (Globals.IsInGDEditor || !OS.HasFeature("desktop"))
+			return;
+
+		DisplayServer.WindowSetFlag(
+			DisplayServer.WindowFlags.Borderless,
+			CreatorSettingsService.Instance.Get<bool>(CreatorSettingKeys.Creator.BorderlessWindow)
+		);
 	}
 
 	private static void ApplyFullscreen()

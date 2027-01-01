@@ -70,7 +70,7 @@ public partial class IntroductionWizard : Control
 		new(
 			"Play-test and collaborate",
 			"Play launches your world from the normal spawn; Play Here starts near the Creator camera. Choose a player count for multiplayer tests. Collaborate and Session manage Team Create and collaborator presence.",
-			"Menu/ScrollContainer/Layout/Margin/Layout/PlayOptions",
+			"Menu/Row/ScrollContainer/Layout/Margin/Layout/PlayOptions",
 			"The Stop button appears while a test is active and closes its debug windows."
 		),
 		new(
