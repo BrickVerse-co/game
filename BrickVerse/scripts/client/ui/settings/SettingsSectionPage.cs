@@ -22,7 +22,7 @@ public sealed partial class SettingsSectionPage : VBoxContainer
 
 		foreach (var def in defs)
 		{
-			if (IsVoiceSetting(def.Key) && World.Current?.Players.LocalPlayer?.CanVoiceChat != true)
+			if (IsVoiceSetting(def.Key) && CoreUIRoot.For(this)?.Root?.Players.LocalPlayer?.CanVoiceChat != true)
 			{
 				continue;
 			}

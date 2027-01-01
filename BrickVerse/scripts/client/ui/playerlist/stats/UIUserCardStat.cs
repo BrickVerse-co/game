@@ -21,8 +21,8 @@ public partial class UIUserCardStat : Node
 	public override void _Ready()
 	{
 		_nameLabel.Text = TargetStat.GetDisplayName();
-		_valueLabel.Text = TargetStat.GetDisplayValue(UIUserCard.TargetPlayer);
-		UIUserCard.TargetPlayer.StatChanged.Connect(OnPlayerStatChanged);
+		_valueLabel.Text = TargetStat.GetDisplayValue(Root.TargetPlayer);
+		Root.TargetPlayer.StatChanged.Connect(OnPlayerStatChanged);
 
 		TargetStat.PropertyChanged.Connect(() =>
 		{
@@ -35,6 +35,6 @@ public partial class UIUserCardStat : Node
 		if (k != TargetStat)
 			return;
 		_nameLabel.Text = TargetStat.GetDisplayName();
-		_valueLabel.Text = TargetStat.GetDisplayValue(UIUserCard.TargetPlayer);
+		_valueLabel.Text = TargetStat.GetDisplayValue(Root.TargetPlayer);
 	}
 }

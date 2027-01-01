@@ -56,8 +56,9 @@ public sealed partial class CreatorService : Node, IScriptObject
 	[ScriptProperty]
 	public BVSignal LocalTestStopped { get; private set; } = new();
 
+	private EmbeddedPlaytest? _embeddedTest;
 	[ScriptProperty]
-	public bool LocalTestActive => LocalTestProcesses.Count != 0;
+	public bool LocalTestActive => _embeddedTest != null || LocalTestProcesses.Count != 0;
 	public List<int> LocalTestProcesses { get; private set; } = [];
 	public List<string> LocalTestWorlds { get; private set; } = [];
 	public int LocalTestPlayerCount { get; set; } = 1;
@@ -70,12 +71,6 @@ public sealed partial class CreatorService : Node, IScriptObject
 	internal DebugServer DebugServer { get; private set; } = null!;
 	private readonly Dictionary<int, RuntimeDebugWindow> _runtimeDebugWindows = [];
 	private int? _primaryRuntimeClientProcess;
-	private Rect2I? _lastRuntimeViewportRect;
-	private bool _lastRuntimeViewportVisible;
-	private double _runtimeViewportSyncElapsed;
-	private double _runtimeViewportForceSyncElapsed;
-	private double _popupStackSyncElapsed;
-	private bool _creatorPromotedForPopup;
 	private double _studioPresenceHeartbeatElapsed;
 	private MessageRuntimeDeviceEmulation? _deviceEmulation;
 
@@ -125,8 +120,6 @@ public sealed partial class CreatorService : Node, IScriptObject
 			if (_primaryRuntimeClientProcess.HasValue)
 				return;
 			_primaryRuntimeClientProcess = processId;
-			_lastRuntimeViewportRect = null;
-			_runtimeViewportSyncElapsed = double.MaxValue;
 			if (_deviceEmulation != null)
 				DebugServer.SetRuntimeDeviceEmulation(processId, _deviceEmulation);
 		}
@@ -159,6 +152,11 @@ public sealed partial class CreatorService : Node, IScriptObject
 	public bool ApplyDeviceEmulation(MessageRuntimeDeviceEmulation state)
 	{
 		_deviceEmulation = state;
+		if (_embeddedTest != null)
+		{
+			_embeddedTest.ApplyEmulation(state);
+			return true;
+		}
 		if (!_primaryRuntimeClientProcess.HasValue)
 			return false;
 		DebugServer.SetRuntimeDeviceEmulation(_primaryRuntimeClientProcess.Value, state);
@@ -174,7 +172,6 @@ public sealed partial class CreatorService : Node, IScriptObject
 		}
 		_runtimeDebugWindows.Clear();
 		_primaryRuntimeClientProcess = null;
-		_lastRuntimeViewportRect = null;
 	}
 
 	private void OnRuntimeDisconnected(int processId)
@@ -187,7 +184,6 @@ public sealed partial class CreatorService : Node, IScriptObject
 		if (_primaryRuntimeClientProcess == processId)
 		{
 			_primaryRuntimeClientProcess = null;
-			_lastRuntimeViewportRect = null;
 		}
 	}
 
@@ -276,7 +272,7 @@ public sealed partial class CreatorService : Node, IScriptObject
 			_ = CreatorAPI.UpdateStudioPresence(worldId, active: true);
 		}
 
-		if (LocalTestActive)
+		if (LocalTestProcesses.Count > 0)
 		{
 			foreach (int procID in LocalTestProcesses.ToArray())
 			{
@@ -293,121 +289,12 @@ public sealed partial class CreatorService : Node, IScriptObject
 				Tabs.Singleton?.RefreshCreatorPresence();
 			}
 		}
-		SyncPrimaryClientViewport(delta);
-		SyncEditorPopupStack(delta);
 		base._Process(delta);
 	}
 
 	public override void _UnhandledInput(InputEvent @event)
 	{
 		base._UnhandledInput(@event);
-	}
-
-	private void SyncEditorPopupStack(double delta)
-	{
-		if (!_primaryRuntimeClientProcess.HasValue && !_creatorPromotedForPopup)
-			return;
-		_popupStackSyncElapsed += delta;
-		if (_popupStackSyncElapsed < 0.03)
-			return;
-		_popupStackSyncElapsed = 0;
-
-		bool embeddedPopupVisible = HasVisibleEmbeddedPopup(Interface);
-		if (embeddedPopupVisible == _creatorPromotedForPopup)
-			return;
-		_creatorPromotedForPopup = embeddedPopupVisible;
-		DisplayServer.WindowSetFlag(
-			DisplayServer.WindowFlags.AlwaysOnTop,
-			embeddedPopupVisible,
-			GetWindow().GetWindowId()
-		);
-		if (embeddedPopupVisible)
-			GetWindow().GrabFocus();
-	}
-
-	private static bool HasVisibleEmbeddedPopup(Node node)
-	{
-		foreach (Node child in node.GetChildren())
-		{
-			if (child is Window window && window.Visible && window.IsEmbedded())
-				return true;
-			if (HasVisibleEmbeddedPopup(child))
-				return true;
-		}
-		return false;
-	}
-
-	private void SyncPrimaryClientViewport(double delta)
-	{
-		if (!_primaryRuntimeClientProcess.HasValue)
-			return;
-		if (
-			CreatorSettingsService.Instance.Get<PlayTestPresentationEnum>(
-				CreatorSettingKeys.Creator.PlayTestPresentation
-			) != PlayTestPresentationEnum.Attached
-		)
-			return;
-
-		_runtimeViewportSyncElapsed += delta;
-		_runtimeViewportForceSyncElapsed += delta;
-		if (_runtimeViewportSyncElapsed < 0.05)
-			return;
-		_runtimeViewportSyncElapsed = 0;
-		bool forceSync = _runtimeViewportForceSyncElapsed >= 0.5;
-
-		Rect2I? rect = GetCurrentWorldViewportScreenRect();
-		bool visible =
-			rect.HasValue
-			&& GetWindow().Mode != Window.ModeEnum.Minimized
-			&& Tabs.Singleton?.CurrentWorldContainer?.IsVisibleInTree() == true;
-		// Do not minimize the runtime when Creator temporarily loses the world tab,
-		// focus, or a popup covers it. Resume geometry syncing when it is visible again.
-		if (!visible)
-			return;
-
-		Rect2I? effectiveRect = rect ?? _lastRuntimeViewportRect;
-		if (
-			!forceSync
-			&& rect.HasValue
-			&& rect == _lastRuntimeViewportRect
-			&& visible == _lastRuntimeViewportVisible
-		)
-			return;
-		if (!rect.HasValue && !_lastRuntimeViewportVisible)
-			return;
-
-		if (rect.HasValue)
-			_lastRuntimeViewportRect = rect;
-		_lastRuntimeViewportVisible = visible;
-		if (effectiveRect.HasValue)
-		{
-			DebugServer.SetRuntimeViewportRect(
-				_primaryRuntimeClientProcess.Value,
-				effectiveRect.Value,
-				visible
-			);
-			_runtimeViewportForceSyncElapsed = 0;
-		}
-	}
-
-	private Rect2I? GetCurrentWorldViewportScreenRect()
-	{
-		WorldContainer? worldContainer = Tabs.Singleton?.CurrentWorldContainer;
-		if (worldContainer == null || !IsInstanceValid(worldContainer))
-			return null;
-
-		Rect2 globalRect = worldContainer.GetGlobalRect();
-		Vector2 windowPosition = DisplayServer.WindowGetPosition(GetWindow().GetWindowId());
-		float scale = GetWindow().ContentScaleFactor;
-		Vector2I position = new(
-			Mathf.RoundToInt(windowPosition.X + globalRect.Position.X * scale),
-			Mathf.RoundToInt(windowPosition.Y + globalRect.Position.Y * scale)
-		);
-		Vector2I size = new(
-			Mathf.Max(320, Mathf.RoundToInt(globalRect.Size.X * scale)),
-			Mathf.Max(240, Mathf.RoundToInt(globalRect.Size.Y * scale))
-		);
-		return new Rect2I(position, size);
 	}
 
 	public async Task CreateNewSessionByWorldId(string worldId, bool forceNew = false)
@@ -1240,16 +1127,44 @@ public sealed partial class CreatorService : Node, IScriptObject
 		World game = World.Current;
 		CreatorSession session = game.LinkedSession;
 
-		// Check if current session is already open
-		if (SessionToLocalTestID.ContainsKey(session))
-		{
-			StopLocalTest();
-			CleanupLocalTest();
-			LocalTestStopped.Invoke();
-		}
+		if (LocalTestActive)
+			return;
 
 		// Save current project
 		SaveCurrentFile();
+
+		if (CreatorSettingsService.Instance.Get<PlayTestPresentationEnum>(
+			CreatorSettingKeys.Creator.PlayTestPresentation) == PlayTestPresentationEnum.Attached)
+		{
+			Tabs.Singleton?.FocusWorld(game);
+			var container = Tabs.Singleton?.CurrentWorldContainer;
+			if (container == null || container.World != game)
+				return;
+			var test = new EmbeddedPlaytest(container, LocalTestPlayerCount);
+			_embeddedTest = test;
+			test.StopRequested += StopLocalTest;
+			DebugConsole.Singleton.Clear();
+			LocalTestStarted.Invoke();
+			Tabs.Singleton?.RefreshCreatorPresence();
+			try
+			{
+				await test.StartAsync(
+					session.ProjectFolderPath, game.WorldFilePath!,
+					atCamera ? game.CreatorContext.Freelook.Position : null
+				);
+				if (_embeddedTest == test && _deviceEmulation != null)
+					test.ApplyEmulation(_deviceEmulation);
+			}
+			catch (Exception ex)
+			{
+				if (_embeddedTest != test)
+					return;
+				BV.PrintErr("Playtest failed: ", ex);
+				StopLocalTest();
+				Interface.StatusBar?.SetStatus("Playtest failed: " + ex.Message);
+			}
+			return;
+		}
 
 		string debugID = _localTestIDCounter++.ToString();
 
@@ -1320,21 +1235,8 @@ public sealed partial class CreatorService : Node, IScriptObject
 			port.ToString(),
 		];
 
-		PlayTestPresentationEnum presentation =
-			CreatorSettingsService.Instance.Get<PlayTestPresentationEnum>(
-				CreatorSettingKeys.Creator.PlayTestPresentation
-			);
-		Rect2I? viewportRect =
-			presentation == PlayTestPresentationEnum.Attached
-				? GetCurrentWorldViewportScreenRect()
-				: null;
-		if (!isSubplace && viewportRect.HasValue)
-		{
-			Rect2I rect = viewportRect.Value;
-			args.Add($"-ltrect={rect.Position.X},{rect.Position.Y},{rect.Size.X},{rect.Size.Y}");
-		}
 		if (!isSubplace)
-			args.Add($"-ltmode={presentation.ToString().ToLowerInvariant()}");
+			args.Add("-ltmode=windowed");
 
 		if (spawnPos != null)
 		{
@@ -1396,6 +1298,17 @@ public sealed partial class CreatorService : Node, IScriptObject
 		CloseRuntimeDebugWindows();
 		if (!LocalTestActive)
 			return;
+
+		if (_embeddedTest != null)
+		{
+			var test = _embeddedTest;
+			_embeddedTest = null;
+			test.StopRequested -= StopLocalTest;
+			test.Stop();
+			LocalTestStopped.Invoke();
+			Tabs.Singleton?.RefreshCreatorPresence();
+			return;
+		}
 
 		int[] processes = [.. LocalTestProcesses];
 		DebugServer.SendTerminateProgram();

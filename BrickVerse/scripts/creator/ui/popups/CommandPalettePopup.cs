@@ -294,7 +294,7 @@ public sealed partial class CommandPalettePopup : PopupWindowBase
 			new(
 				"Stop Play Test",
 				"Test",
-				"Stop all active local test processes.",
+				"Stop the current playtest.",
 				"F8",
 				() => CreatorService.Singleton.StopLocalTest(),
 				() => CreatorService.Singleton.LocalTestActive

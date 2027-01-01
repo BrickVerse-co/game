@@ -20,7 +20,7 @@ public partial class NerdStatPanel : Control
 
 	public override void _Ready()
 	{
-		_root = CoreUIRoot.Singleton.Root;
+		_root = CoreUIRoot.For(this).Root;
 		_layout = GetNode<Control>("Layout");
 		Visible = false;
 		UpdateVisible();

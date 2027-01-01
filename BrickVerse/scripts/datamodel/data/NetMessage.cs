@@ -244,7 +244,7 @@ public partial class NetMessage : IScriptObject
 		return SerializeUtils.Serialize(payload);
 	}
 
-	public static async Task<NetMessage> Deserialize(byte[] rawdata)
+	public static async Task<NetMessage> Deserialize(byte[] rawdata, World world)
 	{
 		NetMessagePayload? payload =
 			SerializeUtils.Deserialize<NetMessagePayload>(rawdata)
@@ -256,7 +256,7 @@ public partial class NetMessage : IScriptObject
 		}
 		foreach ((string key, string netID) in payload.Instances)
 		{
-			NetworkedObject? netobj = await World.Current!.WaitForNetObjectAsync(netID);
+			NetworkedObject? netobj = await world.WaitForNetObjectAsync(netID);
 			if (netobj != null && netobj is Instance i)
 			{
 				msg.Instances[key] = i;

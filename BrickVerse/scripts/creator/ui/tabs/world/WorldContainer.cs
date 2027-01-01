@@ -19,6 +19,7 @@ public sealed partial class WorldContainer : SubViewportContainer
 	private readonly SubViewport _subViewport = null!;
 	internal Control Chrome { get; } = new() { MouseFilter = MouseFilterEnum.Ignore };
 	internal SubViewport RenderViewport => _subViewport;
+	internal bool Playtesting { get; set; }
 	private string? _draggingFile;
 	private bool _dragFileShown = false;
 	private Instance? _draggingModel;
@@ -86,6 +87,8 @@ public sealed partial class WorldContainer : SubViewportContainer
 
 	public override void _GuiInput(InputEvent @event)
 	{
+		if (Playtesting)
+			return;
 		if (@event is InputEventMouseButton btn && btn.Pressed)
 		{
 			GrabFocus();
@@ -102,6 +105,8 @@ public sealed partial class WorldContainer : SubViewportContainer
 
 	public override void _UnhandledKeyInput(InputEvent @event)
 	{
+		if (Playtesting)
+			return;
 		// GUI events already use the container's local coordinates.
 		_subViewport.PushInput(@event, true);
 		GodotInputEvent?.Invoke(@event);
@@ -131,7 +136,7 @@ public sealed partial class WorldContainer : SubViewportContainer
 
 	public override bool _CanDropData(Vector2 atPosition, Variant data)
 	{
-		if (World.SessionType != World.SessionTypeEnum.Creator)
+		if (Playtesting || World.SessionType != World.SessionTypeEnum.Creator)
 			return false;
 		IDragDataUnion? dragData = DragData.Deserialize(data);
 

@@ -168,7 +168,7 @@ public sealed partial class SoundService : Instance
 		if (_automaticListener == null)
 		{
 			_automaticListener = new AudioListener3D { Name = "DefaultAudioListener" };
-			target.GetTree().Root.AddChild(_automaticListener);
+			target.GetViewport().AddChild(_automaticListener);
 		}
 		_automaticListener.GlobalTransform = target.GlobalTransform;
 		_automaticListener.MakeCurrent();

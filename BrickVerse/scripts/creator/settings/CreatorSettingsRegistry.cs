@@ -317,7 +317,7 @@ public static class CreatorSettingsRegistry
 				SectionKey = "creator",
 				Label = "Play-test Window",
 				Description =
-					"Attach play-tests over the active world viewport, or launch them as independent resizable windows.",
+					"Run playtests inside the active world viewport, or launch independent windows.",
 				ValueKind = SettingValueKind.Enum,
 				ControlKind = SettingControlKind.Dropdown,
 				DefaultValue = PlayTestPresentationEnum.Attached,
@@ -326,7 +326,7 @@ public static class CreatorSettingsRegistry
 					new()
 					{
 						Value = PlayTestPresentationEnum.Attached,
-						Label = "Attached to Creator",
+						Label = "Editor Viewport",
 					},
 					new() { Value = PlayTestPresentationEnum.Windowed, Label = "Separate Window" },
 				],

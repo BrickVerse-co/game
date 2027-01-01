@@ -74,8 +74,11 @@ public sealed partial class ClientEntry : Node3D
 
 	public ClientEntry()
 	{
-		BootstrapRuntimeIdentityFromCommandLine();
-		CrashReporter.Initialize(this, CrashApplication.Client);
+		if (Globals.CurrentAppEntry != Globals.AppEntryEnum.Creator)
+		{
+			BootstrapRuntimeIdentityFromCommandLine();
+			CrashReporter.Initialize(this, CrashApplication.Client);
+		}
 		Root = Globals.LoadInstance<World>();
 	}
 
@@ -444,6 +447,11 @@ public sealed partial class ClientEntry : Node3D
 			InternalMode.Front
 		);
 
+		CreateWorldServices(isServer);
+	}
+
+	private void CreateWorldServices(bool isServer)
+	{
 		DatamodelBridge = new DatamodelBridge { Name = "DatamodelBridge" };
 		AddChild(DatamodelBridge, true);
 
@@ -458,6 +466,26 @@ public sealed partial class ClientEntry : Node3D
 		NetworkService.Attach(Root);
 	}
 
+	internal bool IsEmbeddedTest { get; private set; }
+
+#if CREATOR
+	internal void InitializePlaytest(bool server, string userId, Vector3? spawn)
+	{
+		IsContained = true;
+		IsEmbeddedTest = true;
+		IsSoloTest = server;
+		TestUserID = userId;
+#if ALLOW_SELFHOST
+		DebugSpawnPos = spawn;
+#endif
+		Root.RootViewport = GetViewport();
+		CreateWorldServices(server);
+		InitializeWorld(Stopwatch.StartNew());
+	}
+
+	internal void SetPlaytestFocus(bool focused) => IsFocused = focused;
+#endif
+
 	private void InitializeWorld(Stopwatch stopwatch)
 	{
 		AddChild(Root.GDNode, true);
@@ -468,7 +496,8 @@ public sealed partial class ClientEntry : Node3D
 		Root.InitEntry();
 
 		DatamodelBridge.Attach(Root);
-		World.Current = Root;
+		if (!IsEmbeddedTest)
+			World.Current = Root;
 
 		IsNetEssentialsReady = true;
 		NetworkEssentialsReady?.Invoke();
@@ -862,7 +891,7 @@ public sealed partial class ClientEntry : Node3D
 
 	public override void _UnhandledKeyInput(InputEvent @event)
 	{
-		if (@event.IsActionPressed("toggle_fullscreen"))
+		if (!IsEmbeddedTest && @event.IsActionPressed("toggle_fullscreen"))
 		{
 			bool fullscreen = ClientSettingsService.Instance.Get<bool>(
 				SharedSettingKeys.Display.Fullscreen
@@ -1063,7 +1092,7 @@ public sealed partial class ClientEntry : Node3D
 	{
 		_menuService?.ShutdownTransport();
 		NetworkService?.DisconnectSelf("Client closed");
-		if (!Globals.IsExiting)
+		if (!Globals.IsExiting && !IsEmbeddedTest)
 		{
 			Root.ForceDelete();
 			DatamodelBridge.Free();

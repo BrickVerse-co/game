@@ -49,7 +49,8 @@ public partial class DatamodelBridge : Node3D
 
 		Root = root;
 		root.Bridge = this;
-		_renderingEnabled = DisplayServer.GetName() != "headless";
+		_renderingEnabled = DisplayServer.GetName() != "headless"
+			&& !(root.Entry?.IsEmbeddedTest == true && root.Network.IsServer);
 		SetProcess(_renderingEnabled);
 
 		if (!_renderingEnabled)

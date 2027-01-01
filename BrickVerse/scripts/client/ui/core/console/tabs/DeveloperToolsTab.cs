@@ -137,7 +137,7 @@ public sealed partial class DeveloperToolsTab : MarginContainer
 		_refreshRemaining = 1;
 		if (_output == null)
 			return;
-		World root = CoreUIRoot.Singleton.Root;
+		World root = CoreUIRoot.For(this).Root;
 		_output.Text = Mode switch
 		{
 			ToolMode.Performance => PerformanceText(root),
@@ -217,7 +217,7 @@ public sealed partial class DeveloperToolsTab : MarginContainer
 
 	private async Task ExecuteAsync()
 	{
-		World root = CoreUIRoot.Singleton.Root;
+		World root = CoreUIRoot.For(this).Root;
 		if (_editor == null || _runButton == null || !CanExecute(root))
 		{
 			Refresh();

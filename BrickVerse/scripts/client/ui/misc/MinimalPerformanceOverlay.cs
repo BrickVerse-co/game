@@ -31,7 +31,7 @@ public partial class MinimalPerformanceOverlay : Control
 	private void UpdateAll()
 	{
 		_fpsLabel.Text = Engine.GetFramesPerSecond().ToString();
-		_pingLabel.Text = CoreUIRoot.Singleton.Root.Players.LocalPlayer.NetworkPing.ToString();
+		_pingLabel.Text = CoreUIRoot.For(this).Root.Players.LocalPlayer.NetworkPing.ToString();
 	}
 
 	private async void MainUpdateLoop()

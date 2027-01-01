@@ -582,7 +582,7 @@ public sealed partial class NetworkService : Instance
 		InitNodes();
 		Root.ListenToNetworkService();
 
-		if (Globals.IsInGDEditor)
+		if (Globals.IsInGDEditor && Entry?.IsEmbeddedTest != true)
 		{
 			GD.PushWarning("Server");
 		}
@@ -592,7 +592,7 @@ public sealed partial class NetworkService : Instance
 		NetInstance.PeerConnected += OnPeerConnected;
 		NetInstance.PeerDisconnected += OnPeerDisconnected;
 
-		NetInstance.CreateServer(port);
+		NetInstance.CreateServer(port, address: Entry?.IsEmbeddedTest == true ? "127.0.0.1" : "*");
 
 		SetupPeer();
 
@@ -608,7 +608,7 @@ public sealed partial class NetworkService : Instance
 		Globals.Singleton.AddChild(_networkPingTimer);
 		_networkPingTimer.Start();
 
-		if (Globals.IsInGDEditor)
+		if (Globals.IsInGDEditor && Entry?.IsEmbeddedTest != true)
 		{
 			DisplayServer.WindowSetTitle("BrickVerse - Server");
 		}
@@ -747,6 +747,8 @@ public sealed partial class NetworkService : Instance
 		RpcId(peerID, nameof(NetRequestAuth), peerID);
 
 		await Globals.Singleton.WaitAsync(AuthWaitTimeoutSec);
+		if (IsDisconnected || IsDeleted)
+			return;
 		Player? plr = _players.GetPlayerFromPeerID(peerID);
 		if (plr == null)
 		{
@@ -919,7 +921,7 @@ public sealed partial class NetworkService : Instance
 	{
 		LocalPeerID = peerID;
 
-		if (Globals.IsInGDEditor)
+		if (Globals.IsInGDEditor && !Entry.IsEmbeddedTest)
 		{
 			GD.PushWarning($"Client ({peerID})");
 		}
@@ -1235,7 +1237,7 @@ public sealed partial class NetworkService : Instance
 
 		await Globals.Singleton.WaitAsync(ConnectTimeoutSec);
 
-		if (!plr.IsDeleted && !plr.IsReady)
+		if (!IsDisconnected && !plr.IsDeleted && !plr.IsReady)
 		{
 			DisconnectPeer(peerID, ConnectTimeoutMessage, DisconnectionCodeEnum.ConnectTimeout);
 			plr.ForceDelete();
@@ -1392,6 +1394,11 @@ public sealed partial class NetworkService : Instance
 
 	public async void ShutdownServer()
 	{
+		if (Entry?.IsEmbeddedTest == true)
+		{
+			Entry.LeaveGame();
+			return;
+		}
 		if (IsProd)
 		{
 			await ServerAPI.LogServerEvent(ServerEventType.ServerStopped);
@@ -1515,7 +1522,7 @@ public sealed partial class NetworkService : Instance
 		_localPlayerReady = true;
 		_localPlayerRequestInFlight = false;
 
-		if (Globals.IsInGDEditor)
+		if (Globals.IsInGDEditor && Entry?.IsEmbeddedTest != true)
 		{
 			DisplayServer.WindowSetTitle($"BrickVerse - Client [{LocalPeerID}]");
 		}
@@ -1608,10 +1615,6 @@ public sealed partial class NetworkService : Instance
 	// Check authority (if is server/authority, return true)
 	public static bool CheckAuthority(int peerID, int authorityID)
 	{
-		if (Globals.CurrentAppEntry != Globals.AppEntryEnum.Client)
-		{
-			return true;
-		}
 		return peerID == 1 || peerID == authorityID;
 	}
 

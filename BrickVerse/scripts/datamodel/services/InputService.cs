@@ -394,7 +394,7 @@ public sealed partial class InputService : Instance
 			{
 				Root.Container.GodotInputEvent += OnInput;
 			}
-			else
+			else if (Root.Entry?.IsEmbeddedTest != true)
 			{
 				Globals.GodotInputEvent += OnInput;
 			}
@@ -439,7 +439,7 @@ public sealed partial class InputService : Instance
 		{
 			Root.Container.GodotInputEvent -= OnInput;
 		}
-		else
+		else if (Root.Entry?.IsEmbeddedTest != true)
 		{
 			Globals.GodotInputEvent -= OnInput;
 		}

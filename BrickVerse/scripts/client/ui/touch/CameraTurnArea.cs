@@ -21,12 +21,12 @@ public partial class CameraTurnArea : InputFallbackBase
 				_justZoomed = false;
 				return;
 			}
-			World.Current!.Environment.CurrentCamera?.ReceiveDragTouchInput(eventDrag);
+			CoreUIRoot.For(this).Root.Environment.CurrentCamera?.ReceiveDragTouchInput(eventDrag);
 		}
 		else if (@event is InputEventMagnifyGesture mag)
 		{
 			_justZoomed = true;
-			Camera? camera = World.Current!.Environment.CurrentCamera;
+			Camera? camera = CoreUIRoot.For(this).Root.Environment.CurrentCamera;
 			if (camera == null)
 				return;
 			float length = 1 - mag.Factor;

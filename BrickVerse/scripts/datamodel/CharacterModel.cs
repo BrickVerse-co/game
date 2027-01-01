@@ -93,7 +93,7 @@ public partial class CharacterModel : Dynamic
 		if (
 			Root != null
 			&& Root.Network != null
-			&& NetworkService.CheckAuthority(Root.Network.LocalPeerID, NetworkAuthority)
+			&& (Root.Network.IsServer || NetworkService.CheckAuthority(Root.Network.LocalPeerID, NetworkAuthority))
 		)
 		{
 			_peerReadySubscribed = true;

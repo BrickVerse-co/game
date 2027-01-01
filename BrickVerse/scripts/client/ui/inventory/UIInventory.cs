@@ -34,7 +34,7 @@ public partial class UIInventory : Control
 
 	public override void _Ready()
 	{
-		_localplr = World.Current!.Players.LocalPlayer;
+		_localplr = CoreUI.Root.Players.LocalPlayer;
 		_inventory = _localplr.Inventory;
 		_layout = GetNode<Control>("Layout");
 		_inventory.ChildAdded.Connect(OnChildEnterInventory);
@@ -138,7 +138,7 @@ public partial class UIInventory : Control
 			}
 		}
 		base._Input(@event);
-		if (!CoreUIRoot.Singleton.Root.Input.IsGameFocused)
+		if (!CoreUI.Root.Input.IsGameFocused)
 			return;
 		if (@event.IsActionPressed("equip_tool_cycle_left"))
 		{

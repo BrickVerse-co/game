@@ -8,6 +8,7 @@
       "title": "A redesigned studio",
       "body": "The toolbar, Explorer, and property panels have a new look.",
       "items": [
+        "Fixed play-testing to actually embed the experience within the studio.",
         "Updated icons and Inter typography make tools and labels easier to scan.",
         "The workspace adapts to narrower windows, with collapsible panels and dock controls to make room for the viewport.",
         "The startup screen and project browser make recent and local projects easier to find, including projects in selected folders.",

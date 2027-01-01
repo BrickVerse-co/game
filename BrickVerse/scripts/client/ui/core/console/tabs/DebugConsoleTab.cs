@@ -38,7 +38,7 @@ public partial class DebugConsoleTab : Control
 
 	public override void _Ready()
 	{
-		Logger = CoreUIRoot.Singleton.Root.ScriptService.Logger;
+		Logger = CoreUIRoot.For(this).Root.ScriptService.Logger;
 		TextLabel.Text = "";
 		Control originalParent = (Control)TextLabel.GetParent();
 		originalParent.RemoveChild(TextLabel);

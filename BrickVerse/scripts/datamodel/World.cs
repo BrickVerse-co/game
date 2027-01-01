@@ -379,7 +379,8 @@ public sealed partial class World : Instance
 		base.Init();
 		SetProcess(true);
 #if CREATOR
-		Properties.Singleton?.Insert(this);
+		if (SessionType == SessionTypeEnum.Creator)
+			Properties.Singleton?.Insert(this);
 #endif
 		if (SessionType == SessionTypeEnum.Client)
 		{
@@ -667,9 +668,10 @@ public sealed partial class World : Instance
 		if (WorldInfo.HasValue)
 		{
 			// Set Window title to game name
-			DisplayServer.WindowSetTitle(
-				$"{TitleEllipsis(WorldInfo.Value.Name, 50)} - BrickVerse v{Globals.AppVersion}"
-			);
+			if (Entry?.IsEmbeddedTest != true)
+				DisplayServer.WindowSetTitle(
+					$"{TitleEllipsis(WorldInfo.Value.Name, 50)} - BrickVerse v{Globals.AppVersion}"
+				);
 			WorldInfoReady?.Invoke(WorldInfo.Value);
 
 			// Update world properties

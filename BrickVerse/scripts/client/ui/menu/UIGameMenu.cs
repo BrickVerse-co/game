@@ -231,7 +231,7 @@ public partial class UIGameMenu : Control
 		Visible = true;
 		_firstFocus.GrabFocus();
 		IsShowingChanged?.Invoke(IsShowing);
-		CoreUIRoot.Singleton.Root.Input.IsMenuOpened = true;
+		CoreUI.Root.Input.IsMenuOpened = true;
 		_gameTitle.Text = string.IsNullOrWhiteSpace(CoreUI.Root.UniverseName)
 			? (CoreUI.Root.IsLocalTest ? "Local Playtest" : "BrickVerse Experience")
 			: CoreUI.Root.UniverseName;
@@ -276,7 +276,7 @@ public partial class UIGameMenu : Control
 		IsShowing = false;
 		_animPlay.Stop(true);
 		_animPlay.Play("disappear");
-		CoreUIRoot.Singleton.Root.Input.IsMenuOpened = false;
+		CoreUI.Root.Input.IsMenuOpened = false;
 		IsShowingChanged?.Invoke(IsShowing);
 		_currentView?.HideView();
 	}

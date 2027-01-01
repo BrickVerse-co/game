@@ -55,11 +55,11 @@ public sealed partial class UIMenuSettings : UIMenuViewBase
 			_categoryButtons[sectionKey] = btn;
 		}
 
-		if (World.Current?.GameSettings != null)
+		var settings = CoreUIRoot.For(this)?.Root?.GameSettings;
+		if (settings != null)
 		{
 			foreach (
-				string category in World
-					.Current.GameSettings.GetSettings()
+				string category in settings.GetSettings()
 					.Select(x => string.IsNullOrWhiteSpace(x.Category) ? "Game" : x.Category)
 					.Distinct()
 			)

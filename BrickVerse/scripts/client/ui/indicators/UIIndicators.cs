@@ -18,7 +18,7 @@ public partial class UIIndicators : Control
 
 	public override void _Ready()
 	{
-		_root = CoreUIRoot.Singleton.Root;
+		_root = CoreUIRoot.For(this).Root;
 		UpdateVisible();
 
 		LinkIndicator(

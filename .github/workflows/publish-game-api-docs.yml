@@ -41,7 +41,7 @@ jobs:
         with:
           repository: BrickVerse-co/game-api
           ref: main
-          token: ${{ secrets.GITHUB_TOKEN  }}
+          persist-credentials: false
           path: game-api
 
       - name: Set up .NET
@@ -83,14 +83,20 @@ jobs:
       - name: Publish changed documentation
         working-directory: game-api
         shell: bash
+        env:
+          DOCS_TOKEN: ${{ secrets.GH_DOCS_PAT_SECRET }}
         run: |
           set -euo pipefail
-          if git diff --quiet -- docs; then
+          git add docs
+          if git diff --cached --quiet -- docs; then
             echo "Engine API documentation is already current."
             exit 0
           fi
           git config user.name "brickverse-docs-bot"
           git config user.email "engineering@brickverse.gg"
-          git add docs
+          : "${DOCS_TOKEN:?GH_DOCS_PAT_SECRET must grant write access to BrickVerse-co/game-api}"
           git commit -m "docs(api): sync Engine API from ${GITHUB_SHA::12}"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=https.extraheader
+          export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$DOCS_TOKEN" | base64 -w0)"
           git push origin HEAD:main
