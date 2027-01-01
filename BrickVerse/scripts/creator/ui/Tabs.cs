@@ -91,6 +91,7 @@ public sealed partial class Tabs : Control
 	private readonly Dictionary<string, Control> _openedFiles = [];
 
 	private Control _tabsClip = null!;
+	private Button _newDocument = null!;
 	private TabBar _tabBar = null!;
 	private PanelContainer _tabsContainer = null!;
 	private int _tabContextIndex = -1;
@@ -102,7 +103,7 @@ public sealed partial class Tabs : Control
 		_scrollRight;
 	private int _maxScroll;
 
-	private const int _scrollSidePadding = 2;
+	private const int _scrollSidePadding = 0;
 	internal const int TabActionClose = 1;
 	internal const int TabActionCloseOthers = 2;
 	internal const int TabActionCloseRight = 3;
@@ -134,9 +135,94 @@ public sealed partial class Tabs : Control
 		_tabsContainer = GetNode<PanelContainer>("Container");
 		_leftButton = GetNode<Button>("Bar/TabsClip/LeftButton");
 		_rightButton = GetNode<Button>("Bar/TabsClip/RightButton");
+		var documentBar = GetNode<Control>("../../../DocumentBar");
+		GetNode<Control>("Bar").Reparent(documentBar, false);
+		var tasks = GetNode<TabContainer>("../../../Ribbon/Layout/TaskTabs");
+		var layout = new MenuButton { Text = "Layout: Default", Flat = true, CustomMinimumSize = new(146, 0) };
+		layout.AddThemeColorOverride("font_color", new Color("A3A5AB"));
+		var popup = layout.GetPopup();
+		popup.AddItem("Reset layout");
+		popup.AddItem("Toolbox");
+		popup.AddItem("Explorer");
+		popup.AddItem("Properties");
+		popup.AddItem("Output");
+		popup.AddSeparator("Workspaces");
+		string[] workspaces = ["Default", "Script", "Terrain", "Forge AI"];
+		for (int i = 0; i < workspaces.Length; i++)
+			popup.AddItem(workspaces[i], 50 + i);
+		popup.AddSeparator("Tools");
+		for (int i = 0; i < tasks.GetTabCount(); i++)
+			popup.AddItem(tasks.GetTabTitle(i), 100 + i);
+		void UpdateLayoutLabel(string name) => layout.Text = "Layout: " + name;
+		UpdateLayoutLabel(Docking.DockManager.Workspace);
+		Docking.DockManager.WorkspaceChanged += UpdateLayoutLabel;
+		TreeExiting += () => Docking.DockManager.WorkspaceChanged -= UpdateLayoutLabel;
+		layout.Icon = GD.Load<Texture2D>("res://assets/textures/creator/lucide/chevron-down.svg");
+		layout.IconAlignment = HorizontalAlignment.Right;
+		layout.AddThemeConstantOverride("icon_max_width", 14);
+		popup.IdPressed += id =>
+		{
+			if (id >= 100)
+				tasks.CurrentTab = (int)id - 100;
+			else if (id == 0 || id >= 50)
+			{
+				string workspace = workspaces[id == 0 ? 0 : (int)id - 50];
+				tasks.CurrentTab = 0;
+				if (id == 0)
+					Docking.DockManager.ResetLayout();
+				else
+					Docking.DockManager.ApplyWorkspace(workspace);
+			}
+			else
+				Docking.DockManager.OpenPanel(popup.GetItemText((int)id));
+		};
+		documentBar.AddChild(layout);
+		var spacer = new Control();
+		documentBar.AddChild(spacer);
+		void FitLayoutMenu() => spacer.CustomMinimumSize = new(Mathf.Clamp(documentBar.Size.X - 1396, 0, 142), 0);
+		documentBar.Resized += FitLayoutMenu;
+		FitLayoutMenu();
+		var maximize = new Button
+		{
+			TooltipText = "Toggle full screen", ThemeTypeVariation = "CreatorIconButton",
+			CustomMinimumSize = new(28, 0), IconAlignment = HorizontalAlignment.Center,
+			Icon = GD.Load<Texture2D>("res://assets/textures/creator/lucide/maximize-2.svg"),
+		};
+		Window.ModeEnum previousMode = Window.ModeEnum.Windowed;
+		maximize.Pressed += () =>
+		{
+			var window = GetWindow();
+			if (window.Mode == Window.ModeEnum.Fullscreen)
+				window.Mode = previousMode;
+			else
+			{
+				previousMode = window.Mode;
+				window.Mode = Window.ModeEnum.Fullscreen;
+			}
+		};
+		documentBar.AddChild(maximize);
 
-		_tabBar.TabCloseDisplayPolicy = TabBar.CloseButtonDisplayPolicy.ShowAlways;
+		_tabBar.TabCloseDisplayPolicy = TabBar.CloseButtonDisplayPolicy.ShowActiveOnly;
+		_tabBar.AddThemeIconOverride("close", GD.Load<Texture2D>("res://assets/textures/ui-icons/dock-close.svg"));
+		_tabBar.AddThemeConstantOverride("icon_max_width", 15);
+		_tabBar.AddThemeFontSizeOverride("font_size", 12);
+		foreach (var state in new[] { "tab_selected", "tab_unselected", "tab_hovered" })
+		{
+			var style = (StyleBox)_tabBar.GetThemeStylebox(state).Duplicate();
+			style.ContentMarginLeft = 10;
+			style.ContentMarginRight = 12;
+			_tabBar.TabAlignment = TabBar.AlignmentMode.Left;
+			_tabBar.AddThemeStyleboxOverride(state, style);
+		}
 
+		_newDocument = new Button
+		{
+			TooltipText = "New place", ThemeTypeVariation = "CreatorIconButton",
+			Icon = GD.Load<Texture2D>("res://assets/textures/creator/lucide/plus.svg"),
+			IconAlignment = HorizontalAlignment.Center, Size = new(30, 30),
+		};
+		_newDocument.Pressed += CreatorInterface.CreateNewWorld;
+		_tabsClip.AddChild(_newDocument);
 		_tabsClip.Resized += UpdateTabBar;
 
 		_tabBar.TabChanged += idx =>
@@ -274,7 +360,13 @@ public sealed partial class Tabs : Control
 			throw new NotImplementedException();
 		}
 
-		_tabBar.AddTab(title ?? other.Title, Globals.LoadIcon(icon));
+		var texture = container switch
+		{
+			WorldContainer => GD.Load<Texture2D>("res://assets/textures/creator/lucide/box.svg"),
+			TextEditorContainer => GD.Load<Texture2D>("res://assets/textures/creator/lucide/file-code.svg"),
+			_ => Globals.LoadIcon(icon),
+		};
+		_tabBar.AddTab(title ?? other.Title, texture);
 		CurrentControl = container;
 
 		UpdateTabBar();
@@ -291,21 +383,25 @@ public sealed partial class Tabs : Control
 				bool isPrefab =
 					control is WorldContainer prefabContainer
 					&& prefabContainer.World.IsPrefabEditor;
-				string message = isPlace
-					? isPrefab
-						? "Close this prefab? Make sure you have saved any changes you want to keep."
-						: "Close this place? Make sure you have saved or published any changes you want to keep."
-					: "Close this tab? Any unsaved changes will be lost.";
 				string dismissKey = isPlace
 					? CreatorSettingKeys.Popups.ClosePlaceWarning
 					: CreatorSettingKeys.Popups.CloseTabWarning;
-				if (
-					!await CreatorService.Interface.PromptConfirmation(
-						message,
-						dismissKey: dismissKey
-					)
-				)
-					return;
+				if (CreatorSettingsService.Instance.Get<bool>(dismissKey))
+				{
+					string title = _tabBar.GetTabTitle(_controlToIdx[control]);
+					int choice = await CreatorService.Interface.ShowPlaceDecision(
+						"Save changes before closing?",
+						$"Choose what to do with changes to {title}.",
+						[(title, isPrefab ? "Prefab" : isPlace ? "Place" : "Script")],
+						"Save all",
+						"Cancel",
+						"Discard changes"
+					);
+					if (choice == 0 || !_controlToIdx.ContainsKey(control))
+						return;
+					if (choice == 1)
+						SaveAll();
+				}
 			}
 
 			if (control is WorldContainer g)
@@ -575,6 +671,8 @@ public sealed partial class Tabs : Control
 	private void UpdateTabBar()
 	{
 		_maxScroll = GetMaxScroll();
+		_newDocument.Visible = _maxScroll >= 0 && _tabBar.Size.X + 34 < _tabsClip.Size.X;
+		_newDocument.Position = new(_tabBar.Size.X + 4, 1);
 		ClampBarScroll();
 	}
 

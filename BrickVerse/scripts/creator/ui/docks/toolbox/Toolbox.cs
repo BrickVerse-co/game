@@ -80,12 +80,61 @@ public sealed partial class Toolbox : Control
 	public string SortBy = "newlyCreated";
 	public ToolboxCard? SoundPreviewingCard;
 	private ViewMode _view;
+	public bool Expanded { get; set; }
+	private bool _list;
 	private bool _discoverHome = true;
+
+	private void BuildExpanded()
+	{
+		_discoverHome = false;
+		foreach (var (tab, icon) in new[] { (_discoverTab, "globe"), (_inventoryTab, "folder"), (_recentTab, "package") })
+		{
+			tab.SizeFlagsHorizontal = SizeFlags.Fill;
+			tab.CustomMinimumSize = new(116, 32);
+			tab.Icon = GD.Load<Texture2D>($"res://assets/textures/creator/lucide/{icon}.svg");
+		}
+		_searchEdit.Reparent(_browseOptions, false);
+		_browseOptions.MoveChild(_searchEdit, 0);
+		_searchEdit.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_searchEdit.SizeFlagsStretchRatio = 4;
+		_searchEdit.PlaceholderText = "Search models, textures, audio and scripts";
+		var group = new ButtonGroup();
+		foreach (bool list in new[] { false, true })
+		{
+			var button = new Button
+			{
+				ThemeTypeVariation = "CreatorIconButton", ToggleMode = true, ButtonGroup = group,
+				TooltipText = list ? "List view" : "Grid view",
+				Icon = GD.Load<Texture2D>("res://assets/textures/creator/lucide/" + (list ? "list-filter" : "layout-grid") + ".svg"),
+			};
+			button.ButtonPressed = !list;
+			button.Pressed += () => { _list = list; ResizeCards(); };
+			_browseOptions.AddChild(button);
+		}
+		_resultsContainer.Resized += ResizeCards;
+	}
+
+	private void ResizeCards()
+	{
+		if (!Expanded)
+			return;
+		foreach (Node child in _resultsContainer.GetChildren())
+			if (child is HFlowContainer flow && !flow.IsQueuedForDeletion())
+			{
+				int columns = _list ? 1 : Math.Clamp((int)(_resultsContainer.Size.X / 240), 1, 4);
+				float width = Mathf.Floor((_resultsContainer.Size.X - 7 * (columns - 1)) / columns);
+				foreach (Node item in flow.GetChildren())
+					if (item is ToolboxCard card)
+						card.ResizePreview(width, _list);
+			}
+	}
 	private int _requestVersion;
 
 	public override void _Ready()
 	{
+		if (Expanded) BuildExpanded();
 		LoadRecents();
+		CreatorSearch.Configure(_searchEdit);
 		_searchEdit.TextSubmitted += _ => Search();
 		_searchEdit.FocusExited += Search;
 		_typeOption.ItemSelected += ChangeType;
@@ -111,7 +160,7 @@ public sealed partial class Toolbox : Control
 	private void SelectView(ViewMode view)
 	{
 		_view = view;
-		_discoverHome = view == ViewMode.Discover;
+		_discoverHome = !Expanded && view == ViewMode.Discover;
 		CurrentPage = 1;
 		SearchQuery = "";
 		AuthorQuery = "";
@@ -121,7 +170,7 @@ public sealed partial class Toolbox : Control
 		{
 			ViewMode.Inventory => "Search your inventory...",
 			ViewMode.Recent => "Search recently used assets...",
-			_ => "Search assets or by:creator...",
+			_ => "Search assets",
 		};
 		Refresh();
 	}
@@ -146,13 +195,13 @@ public sealed partial class Toolbox : Control
 			nextAuthor = raw[8..].Trim();
 			nextSearch = "";
 		}
-		if (SearchQuery == nextSearch && AuthorQuery == nextAuthor && !_discoverHome)
+		if (SearchQuery == nextSearch && AuthorQuery == nextAuthor)
 			return;
 		SearchQuery = nextSearch;
 		AuthorQuery = nextAuthor;
 		CurrentPage = 1;
 		_discoverHome =
-			_view == ViewMode.Discover && nextSearch.Length == 0 && nextAuthor.Length == 0;
+			!Expanded && _view == ViewMode.Discover && nextSearch.Length == 0 && nextAuthor.Length == 0;
 		Refresh();
 	}
 
@@ -209,7 +258,9 @@ public sealed partial class Toolbox : Control
 		_discoverTab.SetPressedNoSignal(_view == ViewMode.Discover);
 		_inventoryTab.SetPressedNoSignal(_view == ViewMode.Inventory);
 		_recentTab.SetPressedNoSignal(_view == ViewMode.Recent);
-		_browseOptions.Visible = _view == ViewMode.Discover;
+		_browseOptions.Visible = Expanded || _view == ViewMode.Discover;
+		_typeOption.Visible = _view == ViewMode.Discover;
+		if (Expanded) Callable.From(ResizeCards).CallDeferred();
 		_filterOption.Visible = _view == ViewMode.Discover;
 		_pagination.Visible = _view == ViewMode.Discover && !_discoverHome;
 		_noResultView.Visible = false;
@@ -233,41 +284,93 @@ public sealed partial class Toolbox : Control
 
 	private async void LoadHome(int version)
 	{
-		AddHeading("Categories", "Browse assets made for the way you build");
-		AddCategories();
+
 		try
 		{
-			Task<APILibraryResponse> trending = BVAPI.GetLibrary(
-				QueryType,
-				1,
-				"",
-				"",
-				"",
-				"featured"
-			);
-			Task<APILibraryResponse> newest = BVAPI.GetLibrary(
-				QueryType,
-				1,
-				"",
-				"",
-				"",
-				"newlyCreated"
-			);
-			await Task.WhenAll(trending, newest);
+			var featured = await BVAPI.GetLibrary(QueryType, 1, "", "", "", "featured");
 			if (version != _requestVersion)
 				return;
-			AddSection("Trending", "Popular picks from creators", trending.Result.Data);
-			AddSection(
-				"Discover something new",
-				"Fresh additions to the Creator Store",
-				newest.Result.Data
-			);
+			AddSection("Featured", "", featured.Data);
+			if (Recents.Count > 0)
+			{
+				_resultsContainer.AddChild(new HSeparator());
+				AddHeading("Recently used", "");
+				foreach (var (item, type) in Recents.GetRange(0, Math.Min(3, Recents.Count)))
+				{
+					var row = new Button
+					{
+						Text = item.Name, Flat = true, Alignment = HorizontalAlignment.Left,
+						ClipText = true, CustomMinimumSize = new(0, 24),
+						Icon = GD.Load<Texture2D>("res://assets/textures/creator/lucide/" +
+							(type == LibraryQueryTypeEnum.Image ? "image" : "box") + ".svg"),
+					};
+					row.Pressed += () => _ = ToolboxCard.InsertAssetAsync(item, type);
+					_resultsContainer.AddChild(row);
+				}
+			}
+			_resultsContainer.AddChild(new HSeparator());
+			var browse = new Button
+			{
+				Text = $"Showing {Math.Min(6, featured.Data.Length)} of {featured.Meta.Total} assets",
+				TooltipText = "Browse all assets", Flat = true, Alignment = HorizontalAlignment.Left,
+				IconAlignment = HorizontalAlignment.Right,
+				Icon = GD.Load<Texture2D>("res://assets/textures/creator/lucide/chevron-down.svg"),
+			};
+			browse.Pressed += () =>
+			{
+				_discoverHome = false;
+				CurrentPage = 1;
+				Refresh();
+			};
+			_resultsContainer.AddChild(browse);
+			AddCategories();
 			_loaderView.Visible = false;
 		}
 		catch (Exception ex)
 		{
-			ShowError(version, "Could not load the Creator Store", ex);
+			if (version != _requestVersion)
+				return;
+			if (QueryType != LibraryQueryTypeEnum.Model)
+			{
+				ShowError(version, "Could not load the Creator Store", ex);
+				return;
+			}
+			ShowBuiltIns();
 		}
+	}
+
+	private void ShowBuiltIns()
+	{
+		_loaderView.Hide();
+		AddHeading("Built-in objects", "");
+		var grid = NewFlow();
+		_resultsContainer.AddChild(grid);
+		foreach (var (name, type, icon) in new[]
+		{
+			("Spawn point", "SpawnLocation", "map-pin"),
+			("Camera", "Camera", "camera"),
+			("Seat", "Seat", "gamepad-2"),
+			("Model", "Model", "blocks"),
+			("Point light", "PointLight", "lightbulb"),
+			("Block", "Part", "box"),
+		})
+		{
+			var card = Globals.CreateInstanceFromScene<ToolboxCard>(CardScene);
+			card.ToolboxParent = this;
+			card.BuiltInClass = type;
+			card.BuiltInIcon = icon;
+			card.ItemData = new APILibraryItem { Name = name };
+			grid.AddChild(card);
+		}
+		_resultsContainer.AddChild(new HSeparator());
+		AddHeading("Recently used", "");
+		if (Recents.Count > 0)
+			AddMixedGrid(Recents.GetRange(0, Math.Min(2, Recents.Count)));
+		else
+			_resultsContainer.AddChild(new Label { Text = "No recent assets", ThemeTypeVariation = "CreatorMutedLabel" });
+		var retry = new Button { Text = "Store unavailable · Retry", Flat = true };
+		retry.Pressed += Refresh;
+		_resultsContainer.AddChild(retry);
 	}
 
 	private void AddCategories()
@@ -374,11 +477,17 @@ public sealed partial class Toolbox : Control
 			_pagNavLabel.Text = $"Page {CurrentPage} of {MaxPage}";
 			_loaderView.Visible = false;
 			ShowEmpty(response.Data.Length == 0, "No assets found");
+			if (Expanded) AddHeading(_typeOption.Text, $"{response.Data.Length} results on this page");
 			AddGrid(response.Data, QueryType);
 		}
 		catch (Exception ex)
 		{
-			ShowError(version, "Unable to load assets", ex);
+			if (Expanded && version == _requestVersion && QueryType == LibraryQueryTypeEnum.Model && SearchQuery.Length == 0 && AuthorQuery.Length == 0)
+			{
+				ShowBuiltIns();
+				ResizeCards();
+			}
+			else ShowError(version, "Unable to load assets", ex);
 		}
 	}
 
@@ -454,12 +563,13 @@ public sealed partial class Toolbox : Control
 	private void AddHeading(string title, string subtitle)
 	{
 		VBoxContainer box = new();
-		Label heading = new() { Text = title };
-		heading.AddThemeFontSizeOverride("font_size", 14);
+		Label heading = new() { Text = title, ThemeTypeVariation = "CreatorDockHeaderLabel" };
+		heading.AddThemeFontSizeOverride("font_size", Expanded ? 18 : 12);
 		Label detail = new() { Text = subtitle, ThemeTypeVariation = "CreatorMutedLabel" };
 		detail.AddThemeFontSizeOverride("font_size", 10);
 		box.AddChild(heading);
-		box.AddChild(detail);
+		if (!string.IsNullOrEmpty(subtitle))
+			box.AddChild(detail);
 		_resultsContainer.AddChild(box);
 	}
 
@@ -478,6 +588,7 @@ public sealed partial class Toolbox : Control
 		_resultsContainer.AddChild(flow);
 		foreach (APILibraryItem item in items)
 			AddCard(flow, item, type);
+		if (Expanded) ResizeCards();
 	}
 
 	private void AddMixedGrid(IEnumerable<(APILibraryItem Item, LibraryQueryTypeEnum Type)> items)
@@ -486,12 +597,13 @@ public sealed partial class Toolbox : Control
 		_resultsContainer.AddChild(flow);
 		foreach ((APILibraryItem item, LibraryQueryTypeEnum type) in items)
 			AddCard(flow, item, type);
+		if (Expanded) ResizeCards();
 	}
 
 	private static HFlowContainer NewFlow()
 	{
 		HFlowContainer flow = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		flow.AddThemeConstantOverride("h_separation", 8);
+		flow.AddThemeConstantOverride("h_separation", 7);
 		flow.AddThemeConstantOverride("v_separation", 9);
 		return flow;
 	}

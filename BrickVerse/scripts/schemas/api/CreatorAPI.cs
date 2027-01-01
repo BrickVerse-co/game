@@ -57,13 +57,22 @@ public sealed class CreatorGuildPagination
 
 public struct CreatorPlaceItem
 {
+	[JsonPropertyName("owner")]
+	public string? Owner { get; set; }
+
+	[JsonPropertyName("status")]
+	public string? Status { get; set; }
+
 	[JsonPropertyName("id")]
+	[JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
 	public long Id { get; set; }
 
 	[JsonPropertyName("worldId")]
+	[JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
 	public long? WorldId { get; set; }
 
 	[JsonPropertyName("universeId")]
+	[JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
 	public long? UniverseId { get; set; }
 
 	[JsonPropertyName("name")]
@@ -184,6 +193,12 @@ public sealed class CreatorWorldListResponse
 
 public sealed class CreatorWorldListItem
 {
+	[JsonPropertyName("createdAt")]
+	public DateTime CreatedAt { get; set; }
+
+	[JsonPropertyName("updatedAt")]
+	public DateTime? UpdatedAt { get; set; }
+
 	[JsonPropertyName("universeId")]
 	[JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
 	public long UniverseId { get; set; }

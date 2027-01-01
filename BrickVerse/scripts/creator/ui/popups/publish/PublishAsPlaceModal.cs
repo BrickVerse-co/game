@@ -386,19 +386,19 @@ public partial class PublishAsPlaceModal : PopupWindowBase
 
 		card.AddThemeStyleboxOverride(
 			"normal",
-			CreateCardStyle(new Color("101722"), new Color("26364b"), 1)
+			CreateCardStyle(new Color("151619"), new Color("303136"), 1)
 		);
 		card.AddThemeStyleboxOverride(
 			"hover",
-			CreateCardStyle(new Color("141f2e"), new Color("0187f8"), 1)
+			CreateCardStyle(new Color("242529"), new Color("B8C9E2"), 1)
 		);
 		card.AddThemeStyleboxOverride(
 			"pressed",
-			CreateCardStyle(new Color("11243a"), new Color("0187f8"), 2)
+			CreateCardStyle(new Color("30343D"), new Color("B8C9E2"), 2)
 		);
 		card.AddThemeStyleboxOverride(
 			"focus",
-			CreateCardStyle(new Color("101722"), new Color("0187f8"), 2)
+			CreateCardStyle(new Color("151619"), new Color("B8C9E2"), 2)
 		);
 
 		VBoxContainer column = new();
@@ -432,7 +432,7 @@ public partial class PublishAsPlaceModal : PopupWindowBase
 		Label title = CreateLabel(
 			createNew ? "Create new universe" : universe!.Name,
 			13,
-			new Color("f1f6fc")
+			new Color("E8E9EB")
 		);
 		title.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 		title.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -443,7 +443,7 @@ public partial class PublishAsPlaceModal : PopupWindowBase
 				? "Publish as a new experience"
 				: $"{universe!.Worlds.Count} {(universe.Worlds.Count == 1 ? "world" : "worlds")}",
 			10,
-			new Color("96a6ba")
+			new Color("A3A5AB")
 		);
 		meta.MouseFilter = Control.MouseFilterEnum.Ignore;
 		textColumn.AddChild(meta);
@@ -504,19 +504,19 @@ public partial class PublishAsPlaceModal : PopupWindowBase
 		row.SetMeta("world_id", target.WorldId ?? target.Id);
 		row.AddThemeStyleboxOverride(
 			"normal",
-			CreateCardStyle(new Color("101722"), new Color("26364b"), 1)
+			CreateCardStyle(new Color("151619"), new Color("303136"), 1)
 		);
 		row.AddThemeStyleboxOverride(
 			"hover",
-			CreateCardStyle(new Color("141f2e"), new Color("0187f8"), 1)
+			CreateCardStyle(new Color("242529"), new Color("B8C9E2"), 1)
 		);
 		row.AddThemeStyleboxOverride(
 			"pressed",
-			CreateCardStyle(new Color("11243a"), new Color("0187f8"), 2)
+			CreateCardStyle(new Color("30343D"), new Color("B8C9E2"), 2)
 		);
 		row.AddThemeStyleboxOverride(
 			"focus",
-			CreateCardStyle(new Color("101722"), new Color("0187f8"), 2)
+			CreateCardStyle(new Color("151619"), new Color("B8C9E2"), 2)
 		);
 
 		MarginContainer margin = new();
@@ -552,13 +552,13 @@ public partial class PublishAsPlaceModal : PopupWindowBase
 		Label title = CreateLabel(
 			string.IsNullOrWhiteSpace(target.Name) ? "Untitled world" : target.Name,
 			13,
-			new Color("f1f6fc")
+			new Color("E8E9EB")
 		);
 		title.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 		title.MouseFilter = Control.MouseFilterEnum.Ignore;
 		labels.AddChild(title);
 
-		Label meta = CreateLabel(FormatTargetMeta(target), 10, new Color("96a6ba"));
+		Label meta = CreateLabel(FormatTargetMeta(target), 10, new Color("A3A5AB"));
 		meta.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 		meta.MouseFilter = Control.MouseFilterEnum.Ignore;
 		labels.AddChild(meta);
@@ -660,7 +660,7 @@ public partial class PublishAsPlaceModal : PopupWindowBase
 		try
 		{
 			string? commitMessage = await CreatorService.Interface.PromptCommitMessage(
-				_useNewWorld ? $"Create {_world.WorldName}" : $"Publish {_world.WorldName}"
+				_useNewWorld ? $"Create {_world.WorldName}" : $"Publish {_world.WorldName}", this, target?.Name ?? _world.WorldName
 			);
 			if (commitMessage == null)
 			{

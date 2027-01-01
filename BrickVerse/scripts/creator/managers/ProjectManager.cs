@@ -30,7 +30,7 @@ public static class ProjectManager
 	private const string ProjectTemplatesPath = "res://modules/creator/world-templates/";
 	private const string GitIgnoreContent = "# BrickVerse specific ignores\n.bvproject/\n";
 
-	public static async Task<RecentData[]> GetRecents(bool loadData = true)
+	public static async Task<RecentData[]> GetRecents(bool loadData = true, bool refreshRemote = true)
 	{
 		string recentsPath = ProjectSettings.GlobalizePath(RecentsPath);
 		if (File.Exists(recentsPath))
@@ -75,7 +75,7 @@ public static class ProjectManager
 					if (!File.Exists(projectMetaFile))
 						continue;
 
-					tasks.Add(LoadRecentProject(r));
+					tasks.Add(LoadRecentProject(r, refreshRemote));
 				}
 				else
 				{
@@ -97,7 +97,42 @@ public static class ProjectManager
 		}
 	}
 
-	private static async Task<RecentData?> LoadRecentProject(RecentData recent)
+	private const string FoldersConfig = "user://creator/project-folders.cfg";
+
+	public static void AddProjectFolder(string path)
+	{
+		var config = new ConfigFile();
+		config.Load(FoldersConfig);
+		var roots = config.GetValue("projects", "folders", Array.Empty<string>()).AsStringArray();
+		config.SetValue("projects", "folders", roots.Append(path).Distinct().ToArray());
+		Directory.CreateDirectory(ProjectSettings.GlobalizePath("user://creator"));
+		if (config.Save(FoldersConfig) != Error.Ok)
+			CreatorService.Interface.PopupAlert("Could not save the project folder.");
+	}
+
+	public static async Task<RecentData[]> GetLocalProjects(RecentData[] recents)
+	{
+		var known = recents.Select(x => x.FolderPath).ToHashSet(
+			OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal
+		);
+		var config = new ConfigFile();
+		config.Load(FoldersConfig);
+		var roots = config.GetValue("projects", "folders", Array.Empty<string>()).AsStringArray()
+			.Prepend(CreatorService.DefaultProjectsAbsolutePath).Distinct();
+		var projects = new List<RecentData>(recents);
+		foreach (string root in roots.Where(Directory.Exists))
+		foreach (string folder in Directory.EnumerateDirectories(root).Prepend(root))
+		{
+			if (!known.Add(folder) || !File.Exists(Path.Join(folder, Globals.ProjectMetaFileName)))
+				continue;
+			var project = await LoadRecentProject(new RecentData { FolderPath = folder }, false);
+			if (project.HasValue)
+				projects.Add(project.Value);
+		}
+		return projects.ToArray();
+	}
+
+	private static async Task<RecentData?> LoadRecentProject(RecentData recent, bool refresh = true)
 	{
 		string projectMetaFile = Path.GetFullPath(
 			Path.Join(recent.FolderPath, Globals.ProjectMetaFileName)
@@ -109,7 +144,8 @@ public static class ProjectManager
 				projectTxt,
 				ProjectJSONGenerationContext.Default.CreatorProjectMetadata
 			);
-			metadata = await RefreshRemoteMetadata(metadata, projectMetaFile);
+			if (refresh)
+				metadata = await RefreshRemoteMetadata(metadata, projectMetaFile);
 			return new RecentData
 			{
 				WorldId = metadata.WorldId,

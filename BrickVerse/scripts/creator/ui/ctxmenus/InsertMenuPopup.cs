@@ -532,6 +532,12 @@ public partial class InsertMenuPopup : PopupPanel
 
 	private void OnInsert(string className)
 	{
+		InsertClass(className, InsertTo);
+		QueueFree();
+	}
+
+	internal static void InsertClass(string className, Instance? target = null)
+	{
 		if (World.Current == null)
 		{
 			return;
@@ -540,9 +546,9 @@ public partial class InsertMenuPopup : PopupPanel
 		Instance instance = Globals.LoadInstance<Instance>(className, World.Current)!;
 		Instance parentTo;
 
-		if (InsertTo != null)
+		if (target != null)
 		{
-			parentTo = InsertTo;
+			parentTo = target;
 		}
 		else
 		{
@@ -612,8 +618,6 @@ public partial class InsertMenuPopup : PopupPanel
 			CreatorBuildEffects.Emit(dyn);
 		}
 		CreatorSoundEffects.PlayPlace();
-
-		QueueFree();
 	}
 
 	private void OnCloseRequested()

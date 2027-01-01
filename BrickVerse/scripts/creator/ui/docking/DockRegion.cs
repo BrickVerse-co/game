@@ -26,8 +26,10 @@ public sealed partial class DockRegion : Control
 
 	public void ResetToDefault()
 	{
+		_saveSplitTimer.Stop();
+		_pendingSplitOffsets = null;
 		SetSplit(InitiallySplit, suppressSave: true);
-		RestoreSplitOffsets(_defaultSplitOffsets);
+		_split.SplitOffsets = _defaultSplitOffsets.Length == 0 ? [0] : [.. _defaultSplitOffsets];
 	}
 
 	private DockHost _single = null!;

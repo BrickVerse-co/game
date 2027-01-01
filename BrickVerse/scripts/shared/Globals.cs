@@ -277,6 +277,7 @@ public sealed partial class Globals : Node
 
 	public override void _Process(double delta)
 	{
+		BrickVerse.Client.StoreRuntime.Tick();
 		if (_isExiting)
 			return;
 		GodotProcess?.Invoke(delta);

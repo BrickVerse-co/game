@@ -11,8 +11,18 @@ namespace BrickVerse.Creator.UI.Layout;
 
 public static class DockLayoutService
 {
-	private const string LayoutPath = "user://creator_dock_layout.cfg";
-	private const string Section = "layout";
+	private const string LayoutPath = "user://creator_workspace_v2.cfg";
+	internal static string Workspace => GetFile().GetValue("workspace", "selected", "Default").AsString();
+	private static string Section => Workspace == "Default" ? "layout" : "layout_" + Workspace;
+
+	internal static void Select(string name, bool reset)
+	{
+		var file = GetFile();
+		file.SetValue("workspace", "selected", name);
+		if (reset && file.HasSection(Section))
+			file.EraseSection(Section);
+		Flush();
+	}
 
 	private static ConfigFile? _cache;
 
@@ -81,11 +91,7 @@ public static class DockLayoutService
 		}
 	}
 
-	public static void ResetToDefaults()
-	{
-		_cache = new ConfigFile();
-		Flush();
-	}
+
 }
 
 public sealed class DockLayoutData

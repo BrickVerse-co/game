@@ -32,11 +32,39 @@ public partial class ToolboxCard : Button
 	private int _clickSerial;
 	private bool _suppressNextPressed;
 	public APILibraryItem ItemData;
+	internal string? BuiltInClass;
+	internal string BuiltInIcon = "box";
 	public LibraryQueryTypeEnum ItemType;
 	public Toolbox ToolboxParent = null!;
 
+	internal void ResizePreview(float width, bool list)
+	{
+		CustomMinimumSize = new(width, list ? 64 : 176);
+		var panel = GetNode<Control>("Panel");
+		panel.CustomMinimumSize = Vector2.Zero;
+		panel.Size = new(list ? 76 : width - 8, list ? 56 : 112);
+		var caption = GetNode<Control>("VBoxContainer");
+		caption.Position = list ? new(92, 12) : new(10, 122);
+		caption.Size = new(width - caption.Position.X - 10, 44);
+		_nameLabel.AddThemeFontSizeOverride("font_size", 13);
+		_byLabel.AddThemeFontSizeOverride("font_size", 12);
+	}
+
 	public override void _Ready()
 	{
+		if (BuiltInClass != null)
+		{
+			_audioPreView.Hide();
+			_thumbnailRect.Texture = GD.Load<Texture2D>($"res://assets/textures/creator/lucide/{BuiltInIcon}.svg");
+			_thumbnailRect.CustomMinimumSize = new(34, 34);
+			_thumbnailRect.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+			_thumbnailRect.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+			_thumbnailRect.Modulate = new Color("BEC3CA");
+			_nameLabel.Text = ItemData.Name;
+			_byLabel.Text = BuiltInClass;
+			TooltipText = $"Insert {ItemData.Name}";
+			return;
+		}
 		if (ItemType == LibraryQueryTypeEnum.Audio)
 		{
 			_audioPreView.Visible = true;
@@ -49,7 +77,11 @@ public partial class ToolboxCard : Button
 			_audioPreView.Visible = false;
 			WebAssetLoader.Singleton.GetResource(
 				new() { URL = ItemData.ThumbnailUrl },
-				r => _thumbnailRect.Texture = (Texture2D)r
+				r =>
+				{
+					if (IsInstanceValid(_thumbnailRect) && r is Texture2D texture)
+						_thumbnailRect.Texture = texture;
+				}
 			);
 		}
 		_nameLabel.Text = ItemData.Name;
@@ -60,6 +92,8 @@ public partial class ToolboxCard : Button
 
 	public override void _GuiInput(InputEvent input)
 	{
+		if (BuiltInClass != null)
+			return;
 		if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
 		{
 			ToolboxItemContextMenu menu = new()
@@ -90,6 +124,8 @@ public partial class ToolboxCard : Button
 
 	public override Variant _GetDragData(Vector2 atPosition)
 	{
+		if (BuiltInClass != null)
+			return default;
 		TextureRect preview = new()
 		{
 			Texture = _thumbnailRect.Texture,
@@ -108,6 +144,11 @@ public partial class ToolboxCard : Button
 
 	public override async void _Pressed()
 	{
+		if (BuiltInClass != null)
+		{
+			InsertMenuPopup.InsertClass(BuiltInClass);
+			return;
+		}
 		if (_suppressNextPressed)
 		{
 			_suppressNextPressed = false;

@@ -64,16 +64,56 @@ public partial class PlayOptionsMenu : Control
 
 	public override void _Ready()
 	{
+		var playArea = GetNode<HBoxContainer>("../../../../../../Ribbon/Layout/Play");
+		foreach (Button button in new[] { _playBtn, _stopBtn, _playAtCamBtn })
+		{
+			button.Reparent(playArea, false);
+			button.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+		}
+		_playerCountOption.Reparent(playArea, false);
+		playArea.MoveChild(_playerCountOption, 2);
+		_playerCountOption.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+		_playBtn.CustomMinimumSize = new(78, 30);
+		_stopBtn.CustomMinimumSize = new(68, 30);
+		_playerCountOption.CustomMinimumSize = new(88, 30);
+		_playerCountOption.AddThemeFontSizeOverride("font_size", 12);
+		_playerCountOption.ClipText = true;
+		_playBtn.Alignment = HorizontalAlignment.Center;
+		_playBtn.IconAlignment = HorizontalAlignment.Left;
+		foreach (var state in new[] { "normal", "hover", "pressed", "disabled" })
+		{
+			var style = (StyleBox)_playBtn.GetThemeStylebox(state, "CreatorPlay").Duplicate();
+			style.ContentMarginLeft = 12;
+			style.ContentMarginRight = 12;
+			style.ContentMarginTop = style.ContentMarginBottom = 4;
+			_playBtn.AddThemeStyleboxOverride(state, style);
+		}
+		_playBtn.AddThemeConstantOverride("h_separation", 6);
+		var divider = new VSeparator { CustomMinimumSize = new(10, 30), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+		divider.AddThemeStyleboxOverride("separator", new StyleBoxLine { Vertical = true, Color = new Color("303136"), Thickness = 1 });
+		playArea.AddChild(divider);
+		playArea.MoveChild(divider, 0);
 		_playBtn.Pressed += OnPlayButtonPressed;
-		_playAtCamBtn.Pressed += OnPlayAtCamPressed;
+		_playBtn.ThemeTypeVariation = "CreatorPlay";
+		_playAtCamBtn.Hide();
+		_playerCountOption.AddSeparator();
+		_playerCountOption.AddItem("Play here", 1001);
+		_playerCountOption.FitToLongestItem = false;
 		_stopBtn.Pressed += OnStopButtonPressed;
+		_internetStatusIcon.Texture = GD.Load<Texture2D>("res://assets/textures/creator/lucide/wifi.svg");
+		_internetStatusIcon.CustomMinimumSize = new(16, 16);
+		_internetStatusIcon.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+		_teamCreateStatusIcon.Hide();
+		_sessionBtn.Hide();
+		_betaFeaturesBtn.Hide();
+		_notificationsBtn.Hide();
 		_collaborateBtn.Pressed += OnCollaborateButtonPressed;
 		_sessionBtn.Pressed += OnSessionButtonPressed;
 		_betaFeaturesBtn.Pressed += OnBetaFeaturesPressed;
 		CreatorNotificationCenter.Initialize(_notificationsBtn);
 		_playerCountOption.ItemSelected += OnPlayerCountSelected;
 		_playerCountOption.Select(0);
-		_playerCountOption.Text = _playerCountOption.GetItemId(0).ToString();
+		_playerCountOption.Text = "1 player";
 
 		CreatorService.Singleton.LocalTestStarted.Connect(OnLocalTestStarted);
 		CreatorService.Singleton.LocalTestStopped.Connect(OnLocalTestStopped);
@@ -119,14 +159,14 @@ public partial class PlayOptionsMenu : Control
 				member.Username
 				+ (member.UserId == TeamCreateService.Instance?.LocalUserId ? " (You)" : ""),
 			MouseFilter = Control.MouseFilterEnum.Stop,
-			ClipChildren = CanvasItem.ClipChildrenMode.Only,
+			SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
 		};
 		StyleBoxFlat style = new()
 		{
 			BgColor = new Color("263342"),
 			BorderColor =
 				member.UserId == TeamCreateService.Instance?.LocalUserId
-					? new Color("45d483")
+					? new Color("8FC6A6")
 					: new Color("60758a"),
 			BorderWidthLeft = 1,
 			BorderWidthTop = 1,
@@ -142,6 +182,7 @@ public partial class PlayOptionsMenu : Control
 		TextureRect image = new()
 		{
 			CustomMinimumSize = new Vector2(24, 24),
+			Material = CreatorToolbarUserChip.CreateCircleMaskMaterial(),
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 			StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
 			MouseFilter = Control.MouseFilterEnum.Ignore,
@@ -201,9 +242,16 @@ public partial class PlayOptionsMenu : Control
 
 	private void OnPlayerCountSelected(long index)
 	{
+		if (_playerCountOption.GetItemId((int)index) == 1001)
+		{
+			_playerCountOption.Select(_playerCountOption.GetItemIndex(CreatorService.Singleton.LocalTestPlayerCount));
+			if (!CreatorService.Singleton.LocalTestActive)
+				OnPlayAtCamPressed();
+			return;
+		}
 		CreatorService.Singleton.LocalTestPlayerCount = (int)
 			_playerCountOption.GetItemId((int)index);
-		_playerCountOption.Text = _playerCountOption.GetItemId((int)index).ToString();
+		_playerCountOption.Text = _playerCountOption.GetItemText((int)index);
 	}
 
 	private void OnLocalTestStarted()
@@ -222,7 +270,7 @@ public partial class PlayOptionsMenu : Control
 		_playBtn.Disabled = active;
 		_playAtCamBtn.Disabled = active;
 		_stopBtn.Disabled = !active;
-		_stopBtn.Visible = active;
+		_stopBtn.Visible = true;
 	}
 
 	private void OnPlayButtonPressed()
@@ -242,18 +290,15 @@ public partial class PlayOptionsMenu : Control
 
 	private void OnCollaborateButtonPressed()
 	{
-		long universeId = World.Current?.UniverseID ?? 0;
-		if (universeId == 0)
-		{
-			CreatorService.Interface.PopupAlert(
-				"Publish this world before managing Team Create collaborators.",
-				"Team Create"
-			);
-			return;
-		}
+		OnSessionButtonPressed();
+	}
 
-		OS.ShellOpen(
-			Globals.MainEndpoint.PathJoin($"/creator/worlds/edit/{universeId}?tab=collaborators")
+	public void AddAccountActions(CreatorToolbarUserChip account)
+	{
+		account.AddLauncherActions(
+			("Notifications", () => CreatorNotificationCenter.OpenAt(account)),
+			("Team Create session", OnSessionButtonPressed),
+			("Beta features", OnBetaFeaturesPressed)
 		);
 	}
 
@@ -297,14 +342,14 @@ public partial class PlayOptionsMenu : Control
 		_lastTeamCreateConnected = teamCreateConnected;
 		_lastTeamCreateError = teamCreateError;
 		_internetStatusIcon.SelfModulate = internetAvailable
-			? new Color("45d483")
-			: new Color("ef596f");
+			? new Color("8FC6A6")
+			: new Color("A3A5AB");
 		_internetStatusIcon.TooltipText = internetAvailable
 			? "BrickVerse services are reachable"
 			: "BrickVerse services are unreachable";
 		_teamCreateStatusIcon.SelfModulate = teamCreateEnabled
-			? new Color("45d483")
-			: new Color("ef596f");
+			? new Color("8FC6A6")
+			: new Color("A3A5AB");
 		_teamCreateStatusIcon.TooltipText = teamCreateEnabled
 			? teamCreateConnected
 				? "Team Create enabled and connected"

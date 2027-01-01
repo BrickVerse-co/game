@@ -17,20 +17,40 @@ namespace BrickVerse.Creator.UI;
 public sealed partial class Explorer : TabContainer
 {
 	private const string ExplorerTabPath = "res://scenes/creator/docks/explorer/explorer_tab.tscn";
-	private const int ExplorerIconMaxWidth = 18;
-	private const int ExplorerRowHeight = 27;
+	private const int ExplorerIconMaxWidth = 14;
+	private const int ExplorerRowHeight = 21;
 
 	public static Explorer Singleton { get; private set; } = null!;
 
 	public Explorer()
 	{
 		Singleton = this;
+	}
+
+	public override void _EnterTree()
+	{
 		CreatorIconRegistry.Changed += RefreshIcons;
+		Callable.From(() =>
+		{
+			if (IsInsideTree() && Settings.CreatorSettingsService.Instance is { } settings)
+			{
+				settings.Changed -= OnIconSetting;
+				settings.Changed += OnIconSetting;
+			}
+		}).CallDeferred();
+	}
+
+	private static void OnIconSetting(BrickVerse.Shared.Settings.SettingChangedEvent change)
+	{
+		if (change.Key == "creator.colored_icons" && CreatorService.CurrentSession is { } session)
+			RefreshIcons(session);
 	}
 
 	public override void _ExitTree()
 	{
 		CreatorIconRegistry.Changed -= RefreshIcons;
+		if (Settings.CreatorSettingsService.Instance is { } settings)
+			settings.Changed -= OnIconSetting;
 	}
 
 	private static readonly Dictionary<Instance, TreeItem> _instanceToItem = [];

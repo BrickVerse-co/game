@@ -187,6 +187,7 @@ public sealed partial class ScriptService : Instance
 			{ "Environment", root.Environment },
 			{ "Lighting", root.Lighting },
 			{ "Players", root.Players },
+			{ "Cloudworks", root.Cloudworks },
 			{ "ScriptService", root.ScriptService },
 			{ "Hidden", root.Hidden },
 			{ "ServerHidden", root.ServerHidden },

@@ -5,7 +5,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using BrickVerse.Datamodel.Creator;
 using Godot;
 using static BrickVerse.Scripting.LogDispatcher;
@@ -14,20 +13,20 @@ namespace BrickVerse.Creator.UI;
 
 public partial class DebugConsole : Control
 {
-	private const string ErrorColorHex = "#F95D5D";
-	private const string WarningColorHex = "#FFBC58";
-	private const string ServerColorHex = "#0097FF";
-	private const string ClientColorHex = "#F95D5D";
-	private const string AddonColorHex = "#4FE883";
-	private const string NoneColorHex = "#575757";
-
 	private const int MaxLogLength = 16384;
 
 	private const int FontSizeStep = 2;
 	private const int MinFontSize = 8;
 	private const int MaxFontSize = 72;
 
-	private readonly StringBuilder _textBuilder = new();
+	private readonly Dictionary<string, Texture2D> _icons = [];
+
+	private Texture2D Icon(string name)
+	{
+		if (!_icons.TryGetValue(name, out var icon))
+			_icons[name] = icon = GD.Load<Texture2D>($"res://assets/textures/creator/lucide/{name}.svg");
+		return icon;
+	}
 
 	[Export]
 	private RichTextLabel _richLabel = null!;
@@ -42,11 +41,13 @@ public partial class DebugConsole : Control
 	private Button _filterBtn = null!;
 
 	private ConsoleFilters? _consoleFilters;
+	internal HBoxContainer Actions { get; } = new() { Name = "OutputActions" };
 
 	public static DebugConsole Singleton { get; private set; } = null!;
 
-	private readonly List<LogData> _logs = []; // All Logs
-	private readonly HashSet<LogData> _shownLogs = []; // Filtered/Searched Logs
+	private readonly List<LogData> _logs = [];
+	internal IReadOnlyList<LogData> Entries => _logs;
+	internal int Revision { get; private set; }
 	private string SearchQuery = "";
 
 	// Type Filter
@@ -84,11 +85,37 @@ public partial class DebugConsole : Control
 		VisibilityChanged += OnVisibilityChanged;
 		_clearBtn.Pressed += Clear;
 		_searchEdit.TextChanged += _ => OnSearch();
-		// Console entries deliberately use BBCode for colours, links and escaped
-		// bracket characters. Without this flag Godot renders tokens such as [lb]
-		// literally instead of treating them as escaped text.
-		_richLabel.BbcodeEnabled = true;
-		_richLabel.Text = "";
+		_richLabel.Clear();
+		_richLabel.AddThemeConstantOverride("line_separation", 7);
+		var executor = GetNode<Control>("VBoxContainer/Executor");
+		var command = new Button
+		{
+			Icon = Icon("terminal"), TooltipText = "Toggle Luau command line",
+			ToggleMode = true, ThemeTypeVariation = "CreatorIconButton",
+		};
+		executor.Hide();
+		command.Toggled += show =>
+		{
+			executor.Visible = show;
+			if (show)
+				executor.GetNode<LineEdit>("LineEdit").GrabFocus();
+		};
+		var actions = Actions;
+		actions.AddThemeConstantOverride("separation", 0);
+		GetNode("VBoxContainer/SearchBar").AddChild(actions);
+		actions.AddChild(command);
+		_clearBtn.Reparent(actions);
+		_filterBtn.Reparent(actions);
+		_clearBtn.Icon = Icon("trash-2");
+		_clearBtn.TooltipText = "Clear output";
+		_filterBtn.Icon = Icon("list-filter");
+		foreach (Button action in new[] { command, _clearBtn, _filterBtn })
+		{
+			action.ThemeTypeVariation = "CreatorIconButton";
+			action.CustomMinimumSize = new Vector2(26, 26);
+			action.IconAlignment = HorizontalAlignment.Center;
+		}
+		CreatorSearch.Configure(_searchEdit);
 		_richLabel.MetaClicked += OnTraceClicked;
 		VScrollBar scrollBar = _richLabel.GetVScrollBar();
 		scrollBar.CustomMinimumSize = new Vector2(12, 0);
@@ -105,8 +132,7 @@ public partial class DebugConsole : Control
 			GD.PrintErr("DebugConsole: Could not find ConsoleFilters node!");
 		}
 
-		int size = _richLabel.GetThemeFontSize("normal_font_size", "Label");
-		_currentFontSize = size > 0 ? size : 16;
+		_currentFontSize = 11;
 	}
 
 	private void OnFilterButtonPressed()
@@ -135,11 +161,6 @@ public partial class DebugConsole : Control
 			FullRebuild();
 		else if (_hasPendingAppend)
 			AppendPendingLogs();
-
-		VScrollBar scrollBar = _richLabel.GetVScrollBar();
-		// RichTextLabel auto-hides its internal bar aggressively when content or
-		// dock size changes. Keep the Output affordance visible like an editor.
-		scrollBar.Show();
 
 		base._Process(delta);
 	}
@@ -184,11 +205,11 @@ public partial class DebugConsole : Control
 	public void Clear()
 	{
 		_logs.Clear();
-		_shownLogs.Clear();
+		Revision++;
 		_lastRenderedIndex = 0;
 		_needsFullRebuild = false;
 		_hasPendingAppend = false;
-		_richLabel.Text = "";
+		_richLabel.Clear();
 	}
 
 	private void Filter()
@@ -242,36 +263,15 @@ public partial class DebugConsole : Control
 	{
 		data.LoggedAt = DateTime.Now;
 
-		// Binary search insertion to maintain sorted order
-		var index = _logs.BinarySearch(
-			data,
-			Comparer<LogData>.Create((a, b) => a.LoggedAt.CompareTo(b.LoggedAt))
-		);
-		if (index < 0)
-			index = ~index;
-		_logs.Insert(index, data);
-
-		// Trim old logs if exceeding limit
+		_logs.Add(data);
+		Revision++;
 		if (_logs.Count > MaxLogLength)
 		{
-			_logs.RemoveAt(0);
-
-			ForceFullRebuild();
-			return;
-		}
-
-		// Check for active Filter
-		if (IsSearching || _typeFilters.Count < 3 || _sourceFilters.Count < 4)
-		{
+			_logs.RemoveRange(0, MaxLogLength / 16);
 			ForceFullRebuild();
 		}
 		else
-		{
-			if (IsVisibleInTree())
-				AppendSingleLog(data);
-			else
-				_hasPendingAppend = true;
-		}
+			_hasPendingAppend = true;
 	}
 
 	private void OnVisibilityChanged()
@@ -293,119 +293,59 @@ public partial class DebugConsole : Control
 
 	private void AppendPendingLogs()
 	{
-		for (var i = _lastRenderedIndex; i < _logs.Count; i++)
-			AppendSingleLog(_logs[i]);
-
+		while (_lastRenderedIndex < _logs.Count)
+		{
+			LogData item = _logs[_lastRenderedIndex++];
+			if (!_typeFilters.Contains(item.LogType) || !_sourceFilters.Contains(item.LogFrom))
+				continue;
+			if (IsSearching && !item.Content.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase)
+				&& item.Source?.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase) != true)
+				continue;
+			RenderRow(_richLabel, item);
+		}
 		_hasPendingAppend = false;
-	}
-
-	private void AppendSingleLog(LogData item)
-	{
-		_textBuilder.Clear();
-		BuildLogLine(_textBuilder, item);
-		_richLabel.AppendText(_textBuilder.ToString());
-		_lastRenderedIndex++;
 	}
 
 	private void FullRebuild()
 	{
-		_textBuilder.Clear();
-
-		IEnumerable<LogData> logsToShow = _logs.Where(l =>
-		{
-			if (!_typeFilters.Contains(l.LogType))
-				return false;
-
-			if (!_sourceFilters.Contains(l.LogFrom))
-				return false;
-
-			if (!IsSearching)
-			{
-				return true;
-			}
-
-			return l.Content.Find(SearchQuery, caseSensitive: false) != -1
-				|| l.Source.Find(SearchQuery, caseSensitive: false) != -1;
-		});
-
-		foreach (var item in logsToShow)
-			BuildLogLine(_textBuilder, item);
-
-		_richLabel.Text = _textBuilder.ToString();
-
-		_richLabel.ScrollToLine(_richLabel.GetLineCount());
-
-		_lastRenderedIndex = _logs.Count;
+		_richLabel.Clear();
+		_lastRenderedIndex = 0;
 		_needsFullRebuild = false;
-		_hasPendingAppend = false;
+		AppendPendingLogs();
 	}
 
-	private void BuildLogLine(StringBuilder sb, LogData item)
+	internal void RenderRow(RichTextLabel target, LogData item)
 	{
-		var dotColor = item.LogFrom switch
+		var (icon, tint) = item.LogType switch
 		{
-			LogFromEnum.None => NoneColorHex,
-			LogFromEnum.Client => ClientColorHex,
-			LogFromEnum.Server => ServerColorHex,
-			LogFromEnum.Addon => AddonColorHex,
-			_ => NoneColorHex,
+			LogTypeEnum.Error => ("circle-x", "E38B8B"),
+			LogTypeEnum.Warning => ("triangle-alert", "DDB575"),
+			_ when item.Content.Contains("connected to", StringComparison.OrdinalIgnoreCase)
+				=> ("circle-check", "8CC7A6"),
+			_ => ("box", "B8C9E2"),
 		};
-
-		sb.Append("[color=").Append(dotColor).Append("]•[/color] ");
-
-		switch (item.LogType)
-		{
-			case LogTypeEnum.Info:
-				// No color for info logs
-				break;
-			case LogTypeEnum.Warning:
-				sb.Append("[color=").Append(WarningColorHex).Append(']');
-				break;
-			case LogTypeEnum.Error:
-				sb.Append("[color=").Append(ErrorColorHex).Append(']');
-				break;
-		}
-
-		sb.Append('[').Append(item.LoggedAt.ToLongTimeString()).Append("] ");
-
-		sb.Append(EscapeBb(item.Content));
-
-		if (item.LogType != LogTypeEnum.Info)
-			sb.Append("[/color]");
-
-		sb.Append('\n');
-
+		target.PushColor(new Color("71747C"));
+		target.AddText(item.LoggedAt.ToString("HH:mm:ss") + "   ");
+		target.Pop();
+		target.AddImage(Icon(icon), 14, 14, new Color(tint));
+		target.PushColor(new Color(item.LogType == LogTypeEnum.Info ? "E7E8EA" : tint));
+		target.AddText("  " + item.Content.Replace("[lb]", "[").Replace("[rb]", "]"));
+		target.Pop();
 		if (!string.IsNullOrWhiteSpace(item.Source))
 		{
-			string location =
-				EscapeBb(item.Source) + (item.SourceLine > 0 ? $":{item.SourceLine}" : "");
-			sb.Append("[color=#718096]    -> ");
-			if (item.SourceLine > 0 && CanOpenSource(item.Source))
-			{
-				sb.Append("[url=trace:")
-					.Append(item.ID)
-					.Append(']')
-					.Append(location)
-					.Append("[/url]");
-			}
-			else
-			{
-				sb.Append(location);
-			}
-			sb.Append("[/color]\n");
+			bool link = item.SourceLine > 0 && CanOpenSource(item.Source);
+			target.PushColor(new Color("B8C9E2"));
+			if (link)
+				target.PushMeta("trace:" + item.ID);
+			target.AddText("  " + item.Source + (item.SourceLine > 0 ? $":{item.SourceLine}" : ""));
+			if (link)
+				target.Pop();
+			target.Pop();
 		}
+		target.Newline();
 	}
 
-	private static string EscapeBb(string text) =>
-		(text ?? string.Empty)
-			// Older chat/log producers pre-escaped brackets. Normalize those tokens
-			// before escaping once for this RichTextLabel.
-			.Replace("[lb]", "[", StringComparison.OrdinalIgnoreCase)
-			.Replace("[rb]", "]", StringComparison.OrdinalIgnoreCase)
-			.Replace("[", "[lb]")
-			.Replace("]", "[rb]");
-
-	private static bool CanOpenSource(string source)
+	internal static bool CanOpenSource(string source)
 	{
 		CreatorSession? session = CreatorService.CurrentSession;
 		if (session == null || string.IsNullOrWhiteSpace(source))
@@ -413,7 +353,7 @@ public partial class DebugConsole : Control
 		return System.IO.File.Exists(session.GlobalizePath(source));
 	}
 
-	private void OnTraceClicked(Variant metadata)
+	internal void OnTraceClicked(Variant metadata)
 	{
 		string value = metadata.AsString();
 		if (!value.StartsWith("trace:", StringComparison.Ordinal))

@@ -82,17 +82,22 @@ public partial class DatamodelTestEntry : Node3D
 
 		Root.Setup();
 
-		string tempPath = Path.GetTempPath();
-		string placeFilePath = tempPath.PathJoin(
-			"bv_test_" + new DateTimeOffset(DateTime.Now).Millisecond + ".zip"
-		);
-
 		IsTesting = true;
-
-		await PackedFormat.PackProjectToFile(cmdargs["proj"], placeFilePath);
-
-		PackedFormat.LoadPackedWorldFile(Root, placeFilePath);
-		File.Delete(placeFilePath);
+#if CREATOR
+		string placeFilePath = Path.Combine(Path.GetTempPath(), $"bv_test_{Guid.NewGuid():N}.zip");
+		try
+		{
+			await PackedFormat.PackProjectToFile(cmdargs["proj"], placeFilePath);
+			PackedFormat.LoadPackedWorldFile(Root, placeFilePath);
+		}
+		finally { File.Delete(placeFilePath); }
+#else
+		// Standalone clients can load packed worlds but do not ship the project packer.
+		if (!File.Exists(cmdargs["proj"]))
+			throw new FileNotFoundException("Standalone tests require a packed world.", cmdargs["proj"]);
+		await Task.CompletedTask;
+		PackedFormat.LoadPackedWorldFile(Root, cmdargs["proj"]);
+#endif
 
 		networkService.CreateServer();
 	}

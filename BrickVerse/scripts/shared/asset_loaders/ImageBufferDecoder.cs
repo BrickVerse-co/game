@@ -11,6 +11,23 @@ namespace BrickVerse.Shared.AssetLoaders;
 
 internal static class ImageBufferDecoder
 {
+	private static readonly System.Net.Http.HttpClient ThumbnailClient = new() { MaxResponseContentBufferSize = 16777216 };
+
+	internal static async System.Threading.Tasks.Task<byte[]> ResolveThumbnail(byte[] buffer, string url)
+	{
+		if (url.Contains("/v3/thumbnails/asset/", StringComparison.Ordinal) && buffer.Length > 0 && buffer[0] == '{')
+		{
+			using var metadata = System.Text.Json.JsonDocument.Parse(buffer);
+			if (!metadata.RootElement.TryGetProperty("url", out var field)
+				|| !Uri.TryCreate(field.GetString(), UriKind.Absolute, out var cdn)
+				|| cdn.Scheme != Uri.UriSchemeHttps
+				|| !(cdn.Host == "f004.backblazeb2.com" || cdn.Host.EndsWith(".brickverse.gg", StringComparison.OrdinalIgnoreCase)))
+				throw new System.IO.InvalidDataException("Invalid thumbnail URL.");
+			buffer = await ThumbnailClient.GetByteArrayAsync(cdn);
+		}
+		return buffer;
+	}
+
 	public static Image Decode(byte[] buffer, string? source = null)
 	{
 		ArgumentNullException.ThrowIfNull(buffer);

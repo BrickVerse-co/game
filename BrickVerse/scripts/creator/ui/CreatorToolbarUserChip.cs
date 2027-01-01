@@ -43,6 +43,19 @@ public sealed partial class CreatorToolbarUserChip : HBoxContainer
 		base._ExitTree();
 	}
 
+	public void AddLauncherActions(params (string Label, System.Action Action)[] actions)
+	{
+		var menu = _usernameMenu.GetPopup();
+		menu.AddSeparator();
+		for (int i = 0; i < actions.Length; i++)
+			menu.AddItem(actions[i].Label, 100 + i);
+		menu.IdPressed += id =>
+		{
+			if (id >= 100 && id < 100 + actions.Length)
+				actions[id - 100].Action();
+		};
+	}
+
 	private void CreateUi()
 	{
 		CustomMinimumSize = new(0, AvatarSize);
@@ -55,7 +68,7 @@ public sealed partial class CreatorToolbarUserChip : HBoxContainer
 			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 			TooltipText = "Account options",
 		};
-		_usernameMenu.AddThemeFontSizeOverride("font_size", 13);
+		_usernameMenu.AddThemeFontSizeOverride("font_size", 12);
 		_usernameMenu.CustomMinimumSize = new(0, AvatarSize);
 
 		PopupMenu menu = _usernameMenu.GetPopup();
@@ -345,7 +358,7 @@ public sealed partial class CreatorToolbarUserChip : HBoxContainer
 		return Globals.ApiEndpoint.PathJoin(url);
 	}
 
-	private static ShaderMaterial CreateCircleMaskMaterial()
+	internal static ShaderMaterial CreateCircleMaskMaterial()
 	{
 		Shader shader = new()
 		{
@@ -355,11 +368,8 @@ shader_type canvas_item;
 void fragment() {
 	vec2 centered = UV - vec2(0.5);
 	float dist = length(centered * 2.0);
-	if (dist > 1.0) {
-		COLOR = vec4(0.0);
-	} else {
-		COLOR = texture(TEXTURE, UV) * COLOR;
-	}
+	float coverage = 1.0 - smoothstep(0.92, 1.0, dist);
+	COLOR = vec4(mix(vec3(0.19, 0.20, 0.23), COLOR.rgb, COLOR.a), coverage);
 }
 """,
 		};

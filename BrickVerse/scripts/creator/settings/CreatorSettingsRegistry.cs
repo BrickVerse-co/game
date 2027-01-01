@@ -1101,6 +1101,20 @@ public static class CreatorSettingsRegistry
 		);
 
 		defs.Add(
+			"creator.colored_icons",
+			new SettingDef<bool>
+			{
+				Key = "creator.colored_icons",
+				SectionKey = "creator",
+				Label = "Colored Explorer icons",
+				Description = "Show the original class icon colors in Explorer.",
+				ValueKind = SettingValueKind.Bool,
+				ControlKind = SettingControlKind.Toggle,
+				DefaultValue = false,
+			}
+		);
+
+		defs.Add(
 			CreatorSettingKeys.Popups.ExecutorConfirmation,
 			new SettingDef<bool>
 			{

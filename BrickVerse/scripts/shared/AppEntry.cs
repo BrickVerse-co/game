@@ -98,9 +98,24 @@ public partial class AppEntry : Node
 		}
 		cmdargs.TryGetValue("package", out string? configuredPackage);
 		string? packagedPath = ClientExportRuntime.ResolvePackagePath(configuredPackage);
-		bool offlinePackage = !isCreator && !OS.HasFeature("creator") && packagedPath != null
-			&& ClientExportRuntime.ReadManifest(ProjectSettings.GlobalizePath(packagedPath)).Mode == ClientExportMode.Offline;
-		if (!offlinePackage && ShouldOpenAppShell(Globals.UsesMobileUI, isStandaloneClientShell, cmdargs))
+		ClientExportManifest? manifest = null;
+		if (!isCreator && !OS.HasFeature("creator") && packagedPath != null)
+		{
+			string path = ProjectSettings.GlobalizePath(packagedPath);
+			try { manifest = await System.Threading.Tasks.Task.Run(() => ClientExportRuntime.ReadManifest(path)); }
+			catch (Exception)
+			{
+				OS.Alert("This game package is unsigned, damaged, or from an older version of BrickVerse. Get an updated copy from the publisher.", "Unable to verify game");
+				GetTree().Quit(1);
+				return;
+			}
+		}
+		ClientExportRuntime.LoginGameName = manifest?.Mode == ClientExportMode.Online
+			? manifest.ProductName : null;
+		ClientExportRuntime.LoginWorldId = manifest?.OnlineWorldId ?? 0;
+		bool offlinePackage = manifest?.Mode == ClientExportMode.Offline;
+		ClientExportRuntime.HasMenu = manifest is { Mode: ClientExportMode.Online, MenuWorldId: > 0 };
+		if (!offlinePackage && ShouldOpenAppShell(Globals.UsesMobileUI || ClientExportRuntime.LoginGameName != null, isStandaloneClientShell, cmdargs))
 		{
 			entry = AppEntryEnum.MobileUI;
 		}

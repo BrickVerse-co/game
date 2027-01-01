@@ -40,11 +40,17 @@ public partial class WorldContainerOverlay : Control
 	private bool _showAxis = true;
 	private bool _showStats;
 	private double _statusRefresh;
+	private BrickVerse.Datamodel.Camera? _boundCamera;
 
 	public override void _Ready()
 	{
+		Theme = CreatorService.Interface.Theme;
 		LoadSettings();
 		_viewportAxis = GetNode<Control>("ViewportAxis");
+		_viewportAxis.OffsetLeft = -78;
+		_viewportAxis.OffsetRight = -13;
+		_viewportAxis.OffsetTop = 12;
+		_viewportAxis.OffsetBottom = 77;
 		CreateViewportToolbar();
 		CreateTransformTips();
 		ApplyVisibility();
@@ -68,32 +74,24 @@ public partial class WorldContainerOverlay : Control
 		_transformTipsPanel.OffsetTop = -96;
 		_transformTipsPanel.OffsetRight = -14;
 		_transformTipsPanel.OffsetBottom = -14;
-		_transformTipsPanel.AddThemeStyleboxOverride(
-			"panel",
-			new StyleBoxFlat
-			{
-				BgColor = new Color(0.045f, 0.05f, 0.06f, 0.88f),
-				BorderColor = new Color(0.2f, 0.24f, 0.3f, 0.9f),
-				BorderWidthLeft = 1,
-				BorderWidthTop = 1,
-				BorderWidthRight = 1,
-				BorderWidthBottom = 1,
-				CornerRadiusTopLeft = 5,
-				CornerRadiusTopRight = 5,
-				CornerRadiusBottomLeft = 5,
-				CornerRadiusBottomRight = 5,
-				ContentMarginLeft = 10,
-				ContentMarginRight = 10,
-				ContentMarginTop = 7,
-				ContentMarginBottom = 7,
-			}
-		);
+		_transformTipsPanel.ThemeTypeVariation = "CreatorViewportOverlay";
 		_transformTipsPanel.AddChild(_transformTips);
 		AddChild(_transformTipsPanel);
 	}
 
 	public override void _Process(double delta)
 	{
+		if (World?.CreatorContext?.Freelook is { } camera && camera != _boundCamera)
+		{
+			if (_boundCamera != null)
+				_boundCamera.MoveSpeedChanged -= OnCameraSpeedChanged;
+			_boundCamera = camera;
+			_frontView = false;
+			_sceneButton.Text = "Scene  •  3D";
+			_projectionButton.Text = camera.Orthographic ? "Orthographic" : "Perspective";
+			_cameraSpeed.SetValueNoSignal(camera.MoveSpeed);
+			camera.MoveSpeedChanged += OnCameraSpeedChanged;
+		}
 		_statusRefresh -= delta;
 		if (_statusRefresh <= 0)
 		{
@@ -133,18 +131,86 @@ public partial class WorldContainerOverlay : Control
 
 	private void CreateViewportToolbar()
 	{
+		var view = new PanelContainer
+		{
+			Position = new Vector2(12, 11),
+			CustomMinimumSize = new Vector2(224, 32),
+			ThemeTypeVariation = "CreatorViewportOverlay",
+		};
+		Container.Chrome.AddChild(view);
+		var actions = new HBoxContainer();
+		actions.AddThemeConstantOverride("separation", 1);
+		view.AddChild(actions);
+		_projectionButton = ToolButton("Perspective", "Toggle perspective/orthographic projection");
+		_projectionButton.Icon = GD.Load<Texture2D>("res://assets/textures/creator/lucide/camera.svg");
+		_projectionButton.AddThemeConstantOverride("icon_max_width", 15);
+		_projectionButton.AddThemeFontSizeOverride("font_size", 12);
+		_projectionButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_projectionButton.Pressed += ToggleProjection;
+		actions.AddChild(_projectionButton);
 		_optionsButton = new MenuButton
 		{
-			Text = "View  •••",
+			Icon = GD.Load<Texture2D>("res://assets/textures/creator/lucide/chevron-down.svg"),
+			ThemeTypeVariation = "CreatorIconButton",
+			CustomMinimumSize = new(18, 26),
 			TooltipText = "Viewport display, camera, and scene statistics",
-			Position = new Vector2(12, 12),
-			CustomMinimumSize = new Vector2(82, 32),
-			MouseFilter = MouseFilterEnum.Stop,
-			Flat = false,
+			Flat = true,
 		};
-		_optionsButton.AddThemeColorOverride("font_color", new Color("dce6f3"));
-		_optionsButton.AddThemeFontSizeOverride("font_size", 12);
-		AddChild(_optionsButton);
+		actions.AddChild(_optionsButton);
+		void AddAction(string icon, string hint, System.Action action)
+		{
+			var button = new Button
+			{
+				ThemeTypeVariation = "CreatorIconButton", TooltipText = hint,
+				IconAlignment = HorizontalAlignment.Center, CustomMinimumSize = new(25, 26),
+				Icon = GD.Load<Texture2D>($"res://assets/textures/creator/lucide/{icon}.svg"),
+			};
+			button.Pressed += action;
+			actions.AddChild(button);
+		}
+		AddAction("grid-2x2", "Snap selection to grid", () => SelectionTransformTools.SnapSelectionToGrid());
+		AddAction("eye", "Viewport display options", () => _optionsButton.ShowPopup());
+		AddAction("maximize-2", "Frame selection", () => World.CreatorContext.Freelook.MoveToSelected());
+		var scene = new Button
+		{
+			Text = "Scene  •  3D",
+			TooltipText = "Switch between front orthographic and 3D scene views",
+		};
+		scene.AddThemeStyleboxOverride("normal", view.GetThemeStylebox("panel"));
+		scene.AddThemeFontSizeOverride("font_size", 11);
+		Vector3 rotation = default;
+		bool orthographic = false;
+		float span = 1;
+		scene.Pressed += () =>
+		{
+			if (_boundCamera is not { } camera)
+				return;
+			if (!_frontView)
+			{
+				rotation = camera.Rotation;
+				orthographic = camera.Orthographic;
+				span = camera.OrthographicSize;
+				camera.Rotation = Vector3.Zero;
+				camera.OrthographicSize = Mathf.Max(32, span);
+				camera.Orthographic = true;
+			}
+			else
+			{
+				camera.Rotation = rotation;
+				camera.OrthographicSize = span;
+				camera.Orthographic = orthographic;
+			}
+			_frontView = !_frontView;
+			scene.Text = _frontView ? "Scene  •  2D" : "Scene  •  3D";
+			_projectionButton.Text = camera.Orthographic ? "Orthographic" : "Perspective";
+		};
+		_sceneButton = scene;
+		Container.Chrome.AddChild(scene);
+		scene.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft);
+		scene.OffsetLeft = 12;
+		scene.OffsetTop = -36;
+		scene.OffsetRight = 120;
+		scene.OffsetBottom = -12;
 		PopupMenu options = _optionsButton.GetPopup();
 		options.AddCheckItem("Show viewport toolbar", MenuToolbar);
 		options.AddCheckItem("Show orientation cube", MenuAxis);
@@ -170,30 +236,11 @@ public partial class WorldContainerOverlay : Control
 		};
 		toolbar.AddThemeConstantOverride("separation", 4);
 
-		_toolbarPanel = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
-		_toolbarPanel.AddThemeStyleboxOverride(
-			"panel",
-			new StyleBoxFlat
-			{
-				BgColor = new Color(0.055f, 0.06f, 0.07f, 0.94f),
-				BorderColor = new Color(0.24f, 0.27f, 0.31f, 1f),
-				BorderWidthLeft = 1,
-				BorderWidthTop = 1,
-				BorderWidthRight = 1,
-				BorderWidthBottom = 1,
-				CornerRadiusTopLeft = 6,
-				CornerRadiusTopRight = 6,
-				CornerRadiusBottomLeft = 6,
-				CornerRadiusBottomRight = 6,
-				ContentMarginLeft = 6,
-				ContentMarginRight = 6,
-				ContentMarginTop = 4,
-				ContentMarginBottom = 4,
-			}
-		);
+		_toolbarPanel = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, Visible = _showToolbar };
+		_toolbarPanel.ThemeTypeVariation = "CreatorViewportOverlay";
 		_toolbarPanel.AddChild(toolbar);
 		AddChild(_toolbarPanel);
-		_toolbarPanel.Position = new Vector2(102, 12);
+		_toolbarPanel.Position = new Vector2(12, 50);
 
 		Button frame = ToolButton("Frame", "Frame selected objects (F)");
 		frame.Pressed += () => World.CreatorContext.Freelook.MoveToSelected();
@@ -208,9 +255,7 @@ public partial class WorldContainerOverlay : Control
 		showAll.Pressed += SceneVisibilityManager.ShowAll;
 		toolbar.AddChild(showAll);
 
-		_projectionButton = ToolButton("Perspective", "Toggle perspective/orthographic projection");
-		_projectionButton.Pressed += ToggleProjection;
-		toolbar.AddChild(_projectionButton);
+
 
 		_viewModeButton = new MenuButton
 		{
@@ -224,6 +269,12 @@ public partial class WorldContainerOverlay : Control
 		_viewModeButton.GetPopup().AddItem("Overdraw", 3);
 		_viewModeButton.GetPopup().IdPressed += SetViewMode;
 		toolbar.AddChild(_viewModeButton);
+		var shading = new PopupMenu { Name = "Shading" };
+		options.AddChild(shading);
+		foreach (string mode in new[] { "Lit", "Unlit", "Wireframe", "Overdraw" })
+			shading.AddItem(mode);
+		shading.IdPressed += SetViewMode;
+		options.AddSubmenuNodeItem("Shading", shading);
 		Button stats = ToolButton("Stats", "Toggle viewport diagnostics");
 		stats.ToggleMode = true;
 		stats.Toggled += enabled =>
@@ -246,14 +297,14 @@ public partial class WorldContainerOverlay : Control
 		{
 			MinValue = 2,
 			MaxValue = 1024,
-			Value = World.CreatorContext.Freelook.MoveSpeed,
+			Value = 2,
 			Step = 2,
 			CustomMinimumSize = new Vector2(76, 0),
 			TooltipText = "Viewport camera movement speed",
 		};
 		_cameraSpeed.ValueChanged += value =>
 			World.CreatorContext.Freelook.SetCreatorMoveSpeed((float)value);
-		World.CreatorContext.Freelook.MoveSpeedChanged += OnCameraSpeedChanged;
+
 		toolbar.AddChild(_cameraSpeed);
 
 		toolbar.AddChild(new VSeparator());
@@ -365,9 +416,22 @@ public partial class WorldContainerOverlay : Control
 			FocusMode = FocusModeEnum.None,
 		};
 
+	private Button _sceneButton = null!;
+	private bool _frontView;
+
 	private void ToggleProjection()
 	{
-		BrickVerse.Datamodel.Camera camera = World.CreatorContext.Freelook;
+		if (_boundCamera is not { } camera)
+			return;
+		if (_frontView)
+		{
+			_sceneButton.EmitSignal(BaseButton.SignalName.Pressed);
+			camera.Orthographic = false;
+			_projectionButton.Text = "Perspective";
+			return;
+		}
+		if (!camera.Orthographic && camera.OrthographicSize <= 1)
+			camera.OrthographicSize = 32;
 		camera.Orthographic = !camera.Orthographic;
 		_projectionButton.Text = camera.Orthographic ? "Orthographic" : "Perspective";
 	}
@@ -454,8 +518,9 @@ public partial class WorldContainerOverlay : Control
 
 	public override void _ExitTree()
 	{
-		if (World?.CreatorContext?.Freelook != null)
-			World.CreatorContext.Freelook.MoveSpeedChanged -= OnCameraSpeedChanged;
+		if (_boundCamera != null)
+			_boundCamera.MoveSpeedChanged -= OnCameraSpeedChanged;
+		_boundCamera = null;
 		base._ExitTree();
 	}
 }

@@ -66,6 +66,10 @@ public sealed partial class AssetManagerDock : MarginContainer
 
 	public override void _Ready()
 	{
+		var scroll = _grid.GetParent<ScrollContainer>();
+		void ResizeGrid() => _grid.Columns = Math.Max(1, (int)(scroll.Size.X - 14) / 169);
+		scroll.Resized += ResizeGrid;
+		ResizeGrid();
 		foreach (
 			string label in new[]
 			{

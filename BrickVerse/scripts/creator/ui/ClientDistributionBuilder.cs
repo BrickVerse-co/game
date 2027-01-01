@@ -11,10 +11,10 @@ namespace BrickVerse.Creator.UI;
 
 internal static class ClientDistributionBuilder
 {
-	public static async Task<string> BuildAsync(
+	public static async Task<string> BuildAsync(ExportAuthorization authorization,
 		string project, string output, string template, string name, string version,
 		ClientExportMode mode, int target, bool sign, string tool, string identity,
-		IProgress<LoadOverlayProgress> progress)
+		IProgress<LoadOverlayProgress> progress, long menuWorldId = 0, DistributionProfile? distribution = null)
 	{
 		if (string.IsNullOrWhiteSpace(output) || !Directory.Exists(output))
 			throw new InvalidOperationException("Choose an existing output directory.");
@@ -23,17 +23,19 @@ internal static class ClientDistributionBuilder
 				throw new InvalidOperationException("Enter a valid product name and version.");
 		if (target != 3 && !Directory.Exists(template))
 			throw new InvalidOperationException("Choose an extracted client template for the selected platform.");
-		if (sign && string.IsNullOrWhiteSpace(identity))
+		if (sign && target != 0 && string.IsNullOrWhiteSpace(identity))
 			throw new InvalidOperationException("Enter a signing identity.");
 		if (sign && ((target == 0 && !OperatingSystem.IsWindows()) || (target == 1 && !OperatingSystem.IsMacOS())))
 			throw new InvalidOperationException("Sign Windows builds on Windows and macOS builds on macOS.");
+		distribution?.Validate(target, version);
 		string platform = new[] { "windows", "macos", "linux", "package" }[target];
-		string destination = Path.Combine(output, $"{name}-{version}-{platform}-{mode.ToString().ToLowerInvariant()}");
+		string destination = Path.Combine(output, $"{name}-{version}-{platform}-{mode.ToString().ToLowerInvariant()}{distribution?.Suffix}");
 		if (Directory.Exists(destination) || File.Exists(destination + ".zip") || File.Exists(destination + ".bvxlo"))
 			throw new IOException("A build with this name and version already exists. Choose another version or output folder.");
 		if (target == 3)
 		{
-			await PackedFormat.PackOfflineProjectToFile(project, destination + ".bvxlo", mode, progress);
+			await PackedFormat.PackOfflineProjectToFile(authorization, name, project, destination + ".bvxlo", mode, progress, menuWorldId, distribution?.Endpoint,
+				distribution?.StoreName ?? "Direct", distribution?.StorePage);
 			return destination + ".bvxlo";
 		}
 		string source = Path.GetFullPath(template);
@@ -53,14 +55,20 @@ internal static class ClientDistributionBuilder
 		Directory.CreateDirectory(staging);
 		string bundle = Path.Combine(staging, Path.GetFileName(executable));
 		string packageDirectory = target == 1 ? Path.Combine(bundle, "Contents", "MacOS") : staging;
+		try
 		{
 			progress.Report(new() { Status = "Copying runtime template..." });
 			await Task.Run(() => CopyDirectory(source, staging));
-			await PackedFormat.PackOfflineProjectToFile(project, Path.Combine(packageDirectory, "experience.bvxlo"), mode, progress);
+			distribution?.Install(packageDirectory);
+			if (target == 2 && !OperatingSystem.IsWindows())
+				File.SetUnixFileMode(bundle, File.GetUnixFileMode(bundle) | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
+			await PackedFormat.PackOfflineProjectToFile(authorization, name, project, Path.Combine(packageDirectory, "experience.bvxlo"), mode, progress, menuWorldId, distribution?.Endpoint,
+				distribution?.StoreName ?? "Direct", distribution?.StorePage);
 			if (sign && target == 0)
 			{
 				progress.Report(new() { Status = "Signing and verifying Windows executable..." });
-				await Run(tool, "signtool", "sign", "/sha1", identity, "/fd", "SHA256", "/tr", "http://timestamp.digicert.com", "/td", "SHA256", bundle);
+				string[] certificate = string.IsNullOrWhiteSpace(identity) ? ["/a"] : ["/sha1", identity.Trim()];
+				await Run(tool, "signtool", ["sign", .. certificate, "/fd", "SHA256", "/tr", "https://timestamp.digicert.com", "/td", "SHA256", bundle]);
 				await Run(tool, "signtool", "verify", "/pa", bundle);
 			}
 			if (sign && target == 1)
@@ -80,11 +88,24 @@ internal static class ClientDistributionBuilder
 				await Run(tool, "gpg", "--batch", "--local-user", identity, "--detach-sign", archive);
 				await Run(tool, "gpg", "--batch", "--verify", archive + ".sig", archive);
 			}
+			if (distribution is { Channel: > 0, GenerateUpload: true })
+			{
+				string launch = target == 1
+					? Path.GetRelativePath(staging, Directory.EnumerateFiles(packageDirectory).First(f => !Path.HasExtension(f)))
+					: Path.GetFileName(bundle);
+				distribution.WriteRecipe(destination, launch, version);
+			}
 			File.Move(archive, destination + ".zip");
 			if (sign && target == 2)
 				File.Move(archive + ".sig", destination + ".zip.sig");
 			Directory.Move(staging, destination);
 			return destination + ".zip";
+		}
+		finally
+		{
+			if (Directory.Exists(staging)) Directory.Delete(staging, true);
+			File.Delete(staging + ".zip");
+			File.Delete(staging + ".zip.sig");
 		}
 	}
 

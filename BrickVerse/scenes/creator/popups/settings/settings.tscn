@@ -1,29 +1,37 @@
 [gd_scene format=3 uid="uid://m0fqv0kcveqq"]
 
 [ext_resource type="Script" uid="uid://bmhg4ipqf3xcv" path="res://scripts/creator/ui/popups/settings/SettingsPopup.cs" id="1_ycuph"]
-[ext_resource type="Texture2D" uid="uid://t1wbfpo66r4e" path="res://assets/textures/creator/close_x2.svg" id="3_4gfvn"]
+[ext_resource type="Texture2D" path="res://assets/textures/creator/lucide/x.svg" id="3_4gfvn"]
 [ext_resource type="Theme" uid="uid://ba5b14cxxnwe1" path="res://resources/themes/creator/creator.tres" id="99_creator_theme"]
 
 [sub_resource type="StyleBoxFlat" id="PopupSurface"]
-bg_color = Color(0.0352941, 0.0470588, 0.0666667, 1)
+bg_color = Color(0.098, 0.102, 0.114, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.117647, 0.164706, 0.223529, 1)
+border_color = Color(0.188, 0.192, 0.212, 1)
 corner_radius_top_left = 10
 corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
 shadow_color = Color(0, 0, 0, 0.45)
-shadow_size = 18
+shadow_size = 0
 
 [sub_resource type="StyleBoxFlat" id="PopupTitleSurface"]
-bg_color = Color(0.0509804, 0.0666667, 0.0901961, 1)
+bg_color = Color(0.098, 0.102, 0.114, 1)
 border_width_bottom = 1
-border_color = Color(0.117647, 0.164706, 0.223529, 1)
+border_color = Color(0.188, 0.192, 0.212, 1)
 corner_radius_top_left = 10
 corner_radius_top_right = 10
+
+[sub_resource type="StyleBoxFlat" id="SettingsSidebar"]
+bg_color = Color(0.082, 0.086, 0.098, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.20, 0.21, 0.23, 1)
 
 [sub_resource type="GDScript" id="PopupDragScript"]
 script/source = "extends PanelContainer
@@ -39,28 +47,17 @@ func _gui_input(event):
         get_window().position += Vector2i(event.relative)
 "
 
-[sub_resource type="StyleBoxFlat" id="SidebarSurface"]
-bg_color = Color(0.0431373, 0.0588235, 0.0784314, 0.72)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.105882, 0.145098, 0.196078, 0.85)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-
 [node name="Settings" type="Window" unique_id=268676490 node_paths=PackedStringArray("_categoryTree", "_layout", "_settingsSearchEdit", "_keybindSearchEdit", "_sectionTitle", "_sectionDescription", "_resetSectionButton")]
-transparent_bg = true
+transparent_bg = false
 oversampling_override = 1.0
 title = "Creator Settings"
 initial_position = 2
 size = Vector2i(920, 620)
 transient = true
-unresizable = true
+min_size = Vector2i(700, 440)
+unresizable = false
 borderless = true
-transparent = true
+transparent = false
 minimize_disabled = true
 maximize_disabled = true
 theme = ExtResource("99_creator_theme")
@@ -74,6 +71,7 @@ _sectionDescription = NodePath("Body/Page/SectionDescription")
 _resetSectionButton = NodePath("Body/Page/Header/ResetSection")
 
 [node name="PopupSurface" type="Panel" parent="." unique_id=708125331]
+theme_override_styles/panel = SubResource("PopupSurface")
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -82,10 +80,11 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="TitleBar" type="PanelContainer" parent="." unique_id=1909283069]
-custom_minimum_size = Vector2(0, 44)
+theme_override_styles/panel = SubResource("PopupTitleSurface")
+custom_minimum_size = Vector2(0, 52)
 anchors_preset = 10
 anchor_right = 1.0
-offset_bottom = 44.0
+offset_bottom = 52.0
 grow_horizontal = 2
 mouse_default_cursor_shape = 13
 script = SubResource("PopupDragScript")
@@ -99,9 +98,10 @@ theme_override_constants/margin_right = 8
 layout_mode = 2
 
 [node name="Title" type="Label" parent="TitleBar/Margin/Row" unique_id=1889427513]
+theme_type_variation = &"CreatorDockHeaderLabel"
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 20
 text = "Creator Settings"
 vertical_alignment = 1
 
@@ -124,7 +124,8 @@ grow_vertical = 2
 theme_override_constants/separation = 18
 
 [node name="Sidebar" type="PanelContainer" parent="Body" unique_id=264050234]
-custom_minimum_size = Vector2(224, 0)
+theme_override_styles/panel = SubResource("SettingsSidebar")
+custom_minimum_size = Vector2(182, 0)
 layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="Body/Sidebar" unique_id=1768499000]
@@ -139,7 +140,7 @@ layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="SectionSearch" type="LineEdit" parent="Body/Sidebar/Margin/Layout" unique_id=1935255300]
-custom_minimum_size = Vector2(0, 38)
+custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 placeholder_text = "Search settings…"
 
@@ -162,6 +163,7 @@ layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="SectionTitle" type="Label" parent="Body/Page/Header" unique_id=217015941]
+theme_type_variation = &"CreatorDockHeaderLabel"
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 21

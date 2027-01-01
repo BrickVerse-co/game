@@ -6,37 +6,37 @@
 [ext_resource type="Texture2D" uid="uid://caw4cwjypfmg2" path="res://assets/textures/ui-icons/dots.svg" id="4"]
 
 [sub_resource type="StyleBoxFlat" id="Normal"]
-bg_color = Color(0.042009167, 0.048637517, 0.054235443, 1)
+bg_color = Color(0.098, 0.102, 0.114, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.12549, 0.160784, 0.211765, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+border_color = Color(0.188, 0.196, 0.212, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
 
 [sub_resource type="StyleBoxFlat" id="Hover"]
-bg_color = Color(0.0588235, 0.0745098, 0.101961, 1)
+bg_color = Color(0.188, 0.208, 0.243, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0, 0.592157, 1, 0.75)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+border_color = Color(0.722, 0.788, 0.886, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
 [node name="RecentPlaceCard" type="Button" unique_id=29892322 node_paths=PackedStringArray("_placeTitleLabel", "_recentOpenLabel", "_pathLabel", "_thumbnail", "_menuLabel")]
-custom_minimum_size = Vector2(300, 220)
+custom_minimum_size = Vector2(308, 223)
 theme_override_styles/normal = SubResource("Normal")
 theme_override_styles/pressed = SubResource("Hover")
 theme_override_styles/hover = SubResource("Hover")
-theme_override_styles/focus = SubResource("Empty")
+
 script = ExtResource("1")
 _placeTitleLabel = NodePath("Card/Info/Body/TitleRow/Title")
 _recentOpenLabel = NodePath("Card/Info/Body/Opened/Time")
@@ -59,10 +59,20 @@ mouse_filter = 2
 theme_override_constants/separation = 0
 
 [node name="Preview" type="Control" parent="Card" unique_id=965252147]
-clip_children = 1
-custom_minimum_size = Vector2(0, 142)
+clip_children = 0
+custom_minimum_size = Vector2(0, 135)
 layout_mode = 2
 mouse_filter = 2
+
+[node name="Surface" type="ColorRect" parent="Card/Preview"]
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 5.0
+offset_top = 5.0
+offset_right = -5.0
+mouse_filter = 2
+color = Color(0.137, 0.149, 0.165, 1)
 
 [node name="Thumbnail" type="TextureRect" parent="Card/Preview" unique_id=560620626]
 layout_mode = 1
@@ -72,7 +82,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = ExtResource("2")
+
 expand_mode = 1
 stretch_mode = 6
 
@@ -137,6 +147,7 @@ mouse_filter = 2
 theme_override_constants/separation = 5
 
 [node name="Icon" type="TextureRect" parent="Card/Info/Body/Opened" unique_id=1184009687]
+visible = false
 modulate = Color(0.5137255, 0.5803922, 0.6745098, 1)
 custom_minimum_size = Vector2(14, 14)
 layout_mode = 2
@@ -147,13 +158,13 @@ stretch_mode = 5
 
 [node name="Time" type="Label" parent="Card/Info/Body/Opened" unique_id=838280815]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.513726, 0.580392, 0.67451, 1)
+theme_type_variation = &"CreatorMutedLabel"
 theme_override_font_sizes/font_size = 12
 text = "2 hours ago"
 
 [node name="Path" type="Label" parent="Card/Info/Body" unique_id=151647261]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.356863, 0.419608, 0.509804, 1)
+theme_type_variation = &"CreatorMutedLabel"
 theme_override_font_sizes/font_size = 11
 text = "C:/Projects/World"
 clip_text = true

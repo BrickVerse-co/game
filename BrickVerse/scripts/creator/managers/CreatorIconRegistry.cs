@@ -69,27 +69,24 @@ public static class CreatorIconRegistry
 
 	private static Texture2D LoadBuiltInIcon(Instance instance, string iconClass)
 	{
-		string dynamicPath = $"res://assets/textures/datamodel/{iconClass}.svg";
-		if (ResourceLoader.Exists(dynamicPath))
-			return Globals.LoadIcon(iconClass);
-		if (instance is DatamodelScript script)
+		var original = Globals.LoadIcon(iconClass);
+		if (Settings.CreatorSettingsService.Instance.Get<bool>("creator.colored_icons"))
+			return original;
+		string key = "white:" + iconClass;
+		if (!TextureCache.TryGetValue(key, out var icon))
 		{
-			string languageIcon = ResolveLanguage(script) switch
-			{
-				ScriptLanguagesEnum.Cpp => "cpp",
-				ScriptLanguagesEnum.CSharp => "csharp",
-				ScriptLanguagesEnum.JavaScript => "javascript",
-				ScriptLanguagesEnum.TypeScript => "typescript",
-				ScriptLanguagesEnum.Visual => "script",
-				_ => "luau",
-			};
-			Texture2D? icon = GD.Load<Texture2D>(
-				$"res://assets/textures/creator/filebrowser/icons/{languageIcon}.svg"
-			);
-			if (icon != null)
-				return icon;
+			var image = original.GetImage();
+			if (image == null || (image.IsCompressed() && image.Decompress() != Error.Ok))
+				return original;
+			image.Convert(Image.Format.Rgba8);
+			for (int y = 0; y < image.GetHeight(); y++)
+				for (int x = 0; x < image.GetWidth(); x++)
+					image.SetPixel(x, y, new Color(1, 1, 1, image.GetPixel(x, y).A));
+			if (image.HasMipmaps())
+				image.GenerateMipmaps();
+			TextureCache[key] = icon = ImageTexture.CreateFromImage(image);
 		}
-		return Globals.LoadIcon(instance.ClassName);
+		return icon;
 	}
 
 	public static string? GetClassOverride(CreatorSession session, string className) =>

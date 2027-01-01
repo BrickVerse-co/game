@@ -2,31 +2,31 @@
 
 [ext_resource type="Theme" uid="uid://ba5b14cxxnwe1" path="res://resources/themes/creator/creator.tres" id="1_theme"]
 [ext_resource type="Script" uid="uid://c7s2mkf28o70f" path="res://scripts/creator/ui/popups/UploadMeshPopup.cs" id="2_script"]
-[ext_resource type="Texture2D" uid="uid://t1wbfpo66r4e" path="res://assets/textures/creator/close_x2.svg" id="3_78327"]
+[ext_resource type="Texture2D" path="res://assets/textures/creator/lucide/x.svg" id="3_78327"]
 
 [sub_resource type="StyleBoxFlat" id="StyleModal"]
-bg_color = Color(0.075, 0.086, 0.105, 1)
+bg_color = Color(0.09804, 0.10196, 0.11373, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.18, 0.21, 0.26, 1)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+border_color = Color(0.19, 0.20, 0.22, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
 
 [sub_resource type="StyleBoxFlat" id="StylePreview"]
-bg_color = Color(0.045, 0.052, 0.065, 1)
+bg_color = Color(0.07451, 0.07843, 0.08627, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.15, 0.18, 0.22, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
+border_color = Color(0.19, 0.20, 0.22, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
 
 [sub_resource type="Environment" id="PreviewEnvironment"]
 background_mode = 1
@@ -40,25 +40,25 @@ content_margin_left = 14.0
 content_margin_top = 14.0
 content_margin_right = 14.0
 content_margin_bottom = 14.0
-bg_color = Color(0.095, 0.108, 0.13, 1)
+bg_color = Color(0.08235, 0.08627, 0.09804, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.17, 0.2, 0.25, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
+border_color = Color(0.19, 0.20, 0.22, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
 
 [sub_resource type="ButtonGroup" id="OwnerGroup"]
 
 [sub_resource type="StyleBoxFlat" id="StylePrimary"]
-bg_color = Color(0.004, 0.529, 0.973, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
+bg_color = Color(0.9098, 0.91373, 0.92157, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
 
 [node name="UploadMeshPopup" type="Window" unique_id=867786180 node_paths=PackedStringArray("_closeButton", "_chooseFileButton", "_replaceFileButton", "_personalOwnerButton", "_guildOwnerButton", "_guildDropdown", "_nameInput", "_descriptionInput", "_uploadButton", "_cancelButton", "_fileNameLabel", "_fileTypeLabel", "_surfaceCountLabel", "_vertexCountLabel", "_triangleCountLabel", "_emptyPreviewLabel", "_errorLabel", "_busyLabel", "_previewViewport", "_previewRoot", "_previewCamera", "_fileDialog")]
 transparent_bg = true
@@ -127,6 +127,7 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 2
 
 [node name="Title" type="Label" parent="Modal/Layout/Header/Row/TitleStack" unique_id=232221467]
+theme_type_variation = &"CreatorDockHeaderLabel"
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Upload mesh"
@@ -183,7 +184,6 @@ environment = SubResource("PreviewEnvironment")
 [node name="KeyLight" type="DirectionalLight3D" parent="Modal/Layout/Body/Left/Preview/SubViewportContainer/SubViewport" unique_id=1292862681]
 transform = Transform3D(0.8480481, 0.3545852, -0.39380676, 0, 0.7431448, 0.6691306, 0.52991927, -0.56745493, 0.63022256, 0, 0, 0)
 light_energy = 1.25
-shadow_enabled = true
 
 [node name="FillLight" type="DirectionalLight3D" parent="Modal/Layout/Body/Left/Preview/SubViewportContainer/SubViewport" unique_id=383693161]
 transform = Transform3D(-0.81915206, 0.32898995, 0.46984634, 0, 0.81915206, -0.57357645, -0.57357645, -0.46984634, -0.6710101, 0, 0, 0)
@@ -394,6 +394,7 @@ theme_override_constants/margin_right = 18
 theme_override_constants/margin_bottom = 12
 
 [node name="Row" type="HBoxContainer" parent="Modal/Layout/Footer" unique_id=466446784]
+alignment = 2
 layout_mode = 2
 theme_override_constants/separation = 8
 
@@ -412,9 +413,9 @@ text = "Cancel"
 [node name="Upload" type="Button" parent="Modal/Layout/Footer/Row" unique_id=289287665]
 custom_minimum_size = Vector2(120, 36)
 layout_mode = 2
-theme_override_styles/normal = SubResource("StylePrimary")
 disabled = true
 text = "Upload mesh"
+theme_type_variation = &"CreatorPrimaryButton"
 
 [node name="FileDialog" type="FileDialog" parent="." unique_id=1172331543]
 title = "Open a File"

@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" uid="uid://ck1wafcqw3h2k" path="res://scripts/creator/ui/docks/properties/Properties.cs" id="1_n0wlv"]
 
+[sub_resource type="StyleBoxEmpty" id="Inset"]
+
 [node name="Properties" type="VBoxContainer" unique_id=2034223215]
 size_flags_vertical = 3
 mouse_filter = 2
@@ -11,6 +13,7 @@ theme_override_constants/separation = 0
 layout_mode = 2
 size_flags_vertical = 3
 theme_type_variation = &"CreatorDockTabs"
+theme_override_styles/panel = SubResource("Inset")
 tabs_visible = false
 deselect_enabled = true
 script = ExtResource("1_n0wlv")

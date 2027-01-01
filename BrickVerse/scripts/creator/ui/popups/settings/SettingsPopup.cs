@@ -84,6 +84,10 @@ public sealed partial class SettingsPopup : PopupWindowBase
 
 	public override void _Ready()
 	{
+		CreatorSearch.Configure(_settingsSearchEdit);
+		CreatorSearch.Configure(_keybindSearchEdit);
+		_categoryTree.AddThemeConstantOverride("v_separation", 10);
+		_categoryTree.AddThemeFontSizeOverride("font_size", 13);
 		TreeItem root = _categoryTree.CreateItem();
 		TreeItem? firstSelected = null;
 
@@ -94,8 +98,7 @@ public sealed partial class SettingsPopup : PopupWindowBase
 
 			TreeItem ch = root.CreateChild();
 			ch.SetText(0, section.Label);
-			if (!string.IsNullOrWhiteSpace(section.IconPath))
-				ch.SetIcon(0, GD.Load<Texture2D>(section.IconPath));
+
 			ch.SetTooltipText(0, section.Description);
 			_itemToSectionKey[ch] = section.Key;
 

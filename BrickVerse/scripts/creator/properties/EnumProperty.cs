@@ -4,6 +4,7 @@
 
 using System;
 using System.Reflection;
+using BrickVerse.Datamodel;
 using BrickVerse.Attributes;
 using Godot;
 
@@ -67,7 +68,15 @@ public sealed partial class EnumProperty : OptionButton, IProperty<int>
 		foreach (string name in enums)
 		{
 			int id = (int)Enum.Parse(PropertyType, name);
-			AddItem(name, id);
+			if (PropertyType == typeof(Part.PartMaterialEnum) || PropertyType == typeof(Part.ShapeEnum))
+			{
+				AddIconItem(PartThumbnails.Get(this, PropertyType == typeof(Part.PartMaterialEnum), name), name.Capitalize(), id);
+				AddThemeConstantOverride("icon_max_width", 18);
+				FitToLongestItem = false;
+				ClipText = true;
+				_popup.AddThemeConstantOverride("v_separation", 6);
+			}
+			else AddItem(name, id);
 		}
 
 		Refresh();

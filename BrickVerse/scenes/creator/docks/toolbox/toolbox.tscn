@@ -9,54 +9,6 @@
 [ext_resource type="Texture2D" path="res://assets/textures/ui-icons/box-fill.svg" id="6_inventory"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui-icons/clock.svg" id="7_recent"]
 
-[sub_resource type="StyleBoxFlat" id="ToolboxTabNormal"]
-content_margin_left = 9.0
-content_margin_top = 5.0
-content_margin_right = 9.0
-content_margin_bottom = 5.0
-bg_color = Color(0.075, 0.082, 0.098, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.16, 0.18, 0.22, 1)
-corner_radius_top_left = 9
-corner_radius_top_right = 9
-corner_radius_bottom_right = 9
-corner_radius_bottom_left = 9
-
-[sub_resource type="StyleBoxFlat" id="ToolboxTabHover"]
-content_margin_left = 9.0
-content_margin_top = 5.0
-content_margin_right = 9.0
-content_margin_bottom = 5.0
-bg_color = Color(0.12, 0.135, 0.16, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.25, 0.29, 0.35, 1)
-corner_radius_top_left = 9
-corner_radius_top_right = 9
-corner_radius_bottom_right = 9
-corner_radius_bottom_left = 9
-
-[sub_resource type="StyleBoxFlat" id="ToolboxTabPressed"]
-content_margin_left = 9.0
-content_margin_top = 5.0
-content_margin_right = 9.0
-content_margin_bottom = 5.0
-bg_color = Color(0, 0.38, 0.72, 0.3)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0, 0.592157, 1, 1)
-corner_radius_top_left = 9
-corner_radius_top_right = 9
-corner_radius_bottom_right = 9
-corner_radius_bottom_left = 9
-
 [node name="Toolbox" type="VBoxContainer" unique_id=1950152327]
 anchors_preset = 15
 anchor_right = 1.0
@@ -106,52 +58,40 @@ theme_override_constants/separation = 7
 
 [node name="Tabs" type="HBoxContainer" parent="Content/Container"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 0
 
 [node name="Discover" type="Button" parent="Content/Container/Tabs"]
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/icon_max_width = 16
-theme_override_styles/normal = SubResource("ToolboxTabNormal")
-theme_override_styles/hover = SubResource("ToolboxTabHover")
-theme_override_styles/pressed = SubResource("ToolboxTabPressed")
-theme_override_styles/focus = SubResource("ToolboxTabPressed")
-text = "Discover"
-icon = ExtResource("5_discover")
+theme_type_variation = &"CreatorTabButton"
+text = "Marketplace"
 toggle_mode = true
 
 [node name="Inventory" type="Button" parent="Content/Container/Tabs"]
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/icon_max_width = 16
-theme_override_styles/normal = SubResource("ToolboxTabNormal")
-theme_override_styles/hover = SubResource("ToolboxTabHover")
-theme_override_styles/pressed = SubResource("ToolboxTabPressed")
-theme_override_styles/focus = SubResource("ToolboxTabPressed")
-text = "Inventory"
-icon = ExtResource("6_inventory")
+theme_type_variation = &"CreatorTabButton"
+text = "Project"
 toggle_mode = true
 
 [node name="Recent" type="Button" parent="Content/Container/Tabs"]
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/icon_max_width = 16
-theme_override_styles/normal = SubResource("ToolboxTabNormal")
-theme_override_styles/hover = SubResource("ToolboxTabHover")
-theme_override_styles/pressed = SubResource("ToolboxTabPressed")
-theme_override_styles/focus = SubResource("ToolboxTabPressed")
-text = "Recent"
-icon = ExtResource("7_recent")
+theme_type_variation = &"CreatorTabButton"
+text = "Imports"
 toggle_mode = true
 
 [node name="Search" type="LineEdit" parent="Content/Container" unique_id=650306327]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 tooltip_text = "Search assets, or filter creators with by:name, creator:name, or @name"
-placeholder_text = "Search assets or by:creator..."
+placeholder_text = "Search assets"
 keep_editing_on_text_submit = true
 context_menu_enabled = false
 select_all_on_focus = true
@@ -160,10 +100,10 @@ caret_blink = true
 [node name="BrowseOptions" type="HBoxContainer" parent="Content/Container" unique_id=195251251]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 8
 
 [node name="Type" type="OptionButton" parent="Content/Container/BrowseOptions" unique_id=16203676]
-custom_minimum_size = Vector2(0, 30)
+custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
 selected = 0
@@ -182,7 +122,7 @@ popup/item_5/text = "Fonts"
 popup/item_5/id = 5
 
 [node name="Filter" type="OptionButton" parent="Content/Container/BrowseOptions" unique_id=67359682]
-custom_minimum_size = Vector2(88, 30)
+custom_minimum_size = Vector2(112, 30)
 layout_mode = 2
 selected = 0
 item_count = 6

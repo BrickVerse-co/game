@@ -151,6 +151,7 @@ public class BVAssetProvider : IAssetProvider
 			case ResourceType.GuildIcon:
 			case ResourceType.GuildBanner:
 			{
+				buffer = await ImageBufferDecoder.ResolveThumbnail(buffer, url);
 				Image image = ImageBufferDecoder.Decode(
 					buffer,
 					extension.Length > 0 ? extension : url

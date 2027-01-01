@@ -99,6 +99,24 @@ public static class CreatorAPI
 		);
 	}
 
+	internal static async Task<JsonDocument> ExportRequest(string action, System.Text.Json.Nodes.JsonObject body)
+	{
+		if (!IsUserAuthenticated || string.IsNullOrWhiteSpace(Token))
+			throw new AuthenticationException("Sign in to Creator before exporting.");
+		using var content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+		using var response = await _client.PostAsync(Globals.ApiEndpoint.PathJoin("/v3/creator/exports/" + action), content);
+		if (!response.IsSuccessStatusCode)
+			throw new AuthenticationException((int)response.StatusCode switch
+			{
+				401 => "Sign in again to export.",
+				403 => "Export requires an active ID-verified Creator account with publishing access.",
+				422 => "You need publishing access to the linked world.",
+				409 => "Export permission expired or policies changed. Review the policies and retry.",
+				_ => "The export service is unavailable. Try again later.",
+			});
+		return JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+	}
+
 	public static async Task<JsonDocument> GetAuthenticatedJson(string apiPath)
 	{
 		if (!IsUserAuthenticated || string.IsNullOrWhiteSpace(Token))
@@ -1037,6 +1055,38 @@ public static class CreatorAPI
 		AuthenticationCleared?.Invoke();
 	}
 
+	public static async Task<CreatorPlaceItem[]> GetEditableProjects()
+	{
+		await EnsureTokenValid();
+		using var response = await _client.GetAsync(
+			Globals.ApiEndpoint.PathJoin("/v3/world/editor/projects")
+		);
+		if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+			return await GetLegacyProjects();
+		response.EnsureSuccessStatusCode();
+		using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+		return document.RootElement.GetProperty("projects").Deserialize(
+			CreatorAPIGenerationContext.Default.CreatorPlaceItemArray
+		) ?? [];
+	}
+
+	private static async Task<CreatorPlaceItem[]> GetLegacyProjects()
+	{
+		var projects = (await GetUserWorlds(UserID)).ToList();
+		var guilds = await GetUserGuilds(limitToEditable: true);
+		var worlds = await Task.WhenAll(guilds.Select(guild => GetGuildWorlds(guild.Id)));
+		for (int i = 0; i < guilds.Length; i++)
+		{
+			foreach (var item in worlds[i])
+			{
+				var world = item;
+				world.Owner = guilds[i].Name;
+				projects.Add(world);
+			}
+		}
+		return projects.DistinctBy(world => world.WorldId ?? world.Id).ToArray();
+	}
+
 	public static Task<CreatorPlaceItem[]> GetUserWorlds(string userId)
 	{
 		if (string.IsNullOrWhiteSpace(userId))
@@ -1127,6 +1177,8 @@ public static class CreatorAPI
 				Name = game.Name,
 				Description = game.Description,
 				IconUrl = game.ThumbnailUrl,
+				CreatedAt = game.CreatedAt,
+				UpdatedAt = game.UpdatedAt,
 			})
 			.ToArray();
 	}

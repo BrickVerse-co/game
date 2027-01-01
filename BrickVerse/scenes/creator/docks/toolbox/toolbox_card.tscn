@@ -5,9 +5,9 @@
 [ext_resource type="Texture2D" uid="uid://ds3dnhxrqnyp" path="res://assets/textures/ui-icons/pause-filled.svg" id="3_o5xi3"]
 
 [node name="ToolboxCard" type="Button" unique_id=554432727 node_paths=PackedStringArray("_thumbnailRect", "_nameLabel", "_byLabel", "_audioPreView", "_playButton")]
-custom_minimum_size = Vector2(104, 146)
-offset_right = 104.0
-offset_bottom = 146.0
+custom_minimum_size = Vector2(111, 112)
+offset_right = 111.0
+offset_bottom = 112.0
 flat = false
 theme_type_variation = &"CreatorToolboxCard"
 script = ExtResource("1_bngdg")
@@ -18,12 +18,12 @@ _audioPreView = NodePath("Panel/AudioPreview")
 _playButton = NodePath("Panel/AudioPreview/PreviewBtn")
 
 [node name="Panel" type="Panel" parent="." unique_id=45100742]
-custom_minimum_size = Vector2(0, 94)
+custom_minimum_size = Vector2(0, 70)
 layout_mode = 0
-offset_left = 6.0
-offset_top = 6.0
-offset_right = 98.0
-offset_bottom = 100.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 107.0
+offset_bottom = 74.0
 mouse_filter = 2
 theme_type_variation = &"CreatorToolboxThumbnailPanel"
 
@@ -76,9 +76,9 @@ stretch_mode = 5
 [node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=1740318989]
 layout_mode = 0
 offset_left = 7.0
-offset_top = 106.0
-offset_right = 97.0
-offset_bottom = 140.0
+offset_top = 77.0
+offset_right = 104.0
+offset_bottom = 110.0
 theme_override_constants/separation = 1
 
 [node name="Label" type="Label" parent="VBoxContainer" unique_id=1300133575]
@@ -93,7 +93,7 @@ text_overrun_behavior = 3
 layout_mode = 2
 mouse_filter = 2
 theme_type_variation = &"CreatorMutedLabel"
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 10
 text = "By Hello"
 clip_text = true
 text_overrun_behavior = 3

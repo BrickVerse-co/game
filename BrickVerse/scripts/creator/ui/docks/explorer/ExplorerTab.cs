@@ -63,6 +63,7 @@ public partial class ExplorerTab : Control
 
 	public override void _Ready()
 	{
+		CreatorSearch.Configure(_searchEdit);
 		_searchEdit.TextChanged += OnSearch;
 		_searchEdit.TextSubmitted += SaveSearch;
 		LoadSearchHistory();

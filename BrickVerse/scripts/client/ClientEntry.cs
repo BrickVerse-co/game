@@ -252,16 +252,27 @@ public sealed partial class ClientEntry : Node3D
 		string packagePath = ProjectSettings.GlobalizePath(options.PackagePath);
 		byte[] package = await System.IO.File.ReadAllBytesAsync(packagePath);
 		ClientExportManifest manifest = await ClientExportRuntime.MountPackageAsync(Root, package);
-		if (manifest.Mode == ClientExportMode.Online)
+		if (options.IsClient)
+		{
+			Root.Cloudworks.SetDistribution(manifest);
+			StoreRuntime.Start();
+		}
+		bool online = manifest.Mode == ClientExportMode.Online;
+		if (online && (!ClientExportRuntime.HasMenu || !options.IsClient ||
+			manifest.MenuWorldId <= 0 || !string.IsNullOrWhiteSpace(options.AuthToken)))
 			return false;
 
 		await DatamodelLoader.LoadWorldBytes(Root, package, options.WorldEntryPath);
+		if (online) Root.Cloudworks.BeginMenu(manifest.MenuWorldId);
+		else if (manifest.RealtimeEndpoint != null)
+			Root.Cloudworks.ConfigureTransport(manifest.RealtimeEndpoint);
+		_menuService = Root.Cloudworks;
 		Root.InvokeReady();
 		await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 		Root.DispatchClientScriptRun();
 		OfflineWorldReady?.Invoke();
 		DisplayServer.WindowSetTitle($"{Root.UniverseName} - BrickVerse");
-		BV.Print("Started offline packaged experience: ", packagePath);
+		BV.Print("Started packaged experience: ", packagePath);
 		return true;
 	}
 
@@ -756,6 +767,7 @@ public sealed partial class ClientEntry : Node3D
 
 			Root.ServerID = _clientConnectionInfo.ServerID;
 			Root.WorldID = _clientConnectionInfo.WorldID;
+			Root.Cloudworks.BeginHostedSession(Root.WorldID);
 			NetworkService.IsProd = true;
 
 			StartServerStatusPolling();
@@ -861,8 +873,10 @@ public sealed partial class ClientEntry : Node3D
 		base._UnhandledKeyInput(@event);
 	}
 
+	private BrickVerse.Datamodel.Services.CloudworksService? _menuService;
 	public override void _Process(double delta)
 	{
+		_menuService?.PollTransport();
 		if (IsSoloTest && TestModeReady)
 		{
 			RemoveClosedLocalTestClients();
@@ -889,7 +903,7 @@ public sealed partial class ClientEntry : Node3D
 
 	public void LeaveGame()
 	{
-		if (_returnToAppShell)
+		if (_returnToAppShell && (ClientExportRuntime.LoginGameName == null || ClientExportRuntime.HasMenu))
 		{
 			NetworkService?.DisconnectSelf("Left game");
 			Globals.Singleton.SwitchEntry(Globals.AppEntryEnum.MobileUI);
@@ -1047,6 +1061,7 @@ public sealed partial class ClientEntry : Node3D
 
 	public override void _ExitTree()
 	{
+		_menuService?.ShutdownTransport();
 		NetworkService?.DisconnectSelf("Client closed");
 		if (!Globals.IsExiting)
 		{

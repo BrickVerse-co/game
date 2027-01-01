@@ -40,6 +40,7 @@ public sealed partial class CollapsiblePanel : Control
 	public static Dictionary<string, CollapsiblePanel> Registry { get; } = [];
 
 	private SplitContainer? _split;
+	private int _initialSize;
 	private bool _vertical;
 	private bool _compact;
 	private Timer _saveSizeTimer = null!;
@@ -67,6 +68,7 @@ public sealed partial class CollapsiblePanel : Control
 
 		if (!string.IsNullOrEmpty(PanelId))
 		{
+			_initialSize = ExpandedSize;
 			Registry[PanelId] = this;
 			ExpandedSize = DockLayoutService.GetExpandedSize(PanelId, ExpandedSize);
 			Collapsed = DockLayoutService.GetCollapsed(PanelId);
@@ -102,6 +104,15 @@ public sealed partial class CollapsiblePanel : Control
 			return;
 		ExpandedSize = size;
 		DockLayoutService.SetExpandedSize(PanelId, size);
+	}
+
+	public void RestoreWorkspace(int? width = null)
+	{
+		_saveSizeTimer.Stop();
+		_compact = false;
+		Collapsed = DockLayoutService.GetCollapsed(PanelId);
+		ExpandedSize = DockLayoutService.GetExpandedSize(PanelId, width ?? _initialSize);
+		ApplyState(Collapsed);
 	}
 
 	public void Toggle() => SetCollapsed(!Collapsed);
@@ -183,18 +194,13 @@ public sealed partial class CollapsiblePanel : Control
 		if (_split == null || !IsInsideTree())
 			return;
 
-		int currentSize = GetCurrentSplitSize();
-		int delta = targetSize - currentSize;
-		if (Mathf.Abs(delta) < 2)
-			return;
-
-		int childIndex = GetIndex();
-		int boundaryIndex = Edge == CollapseEdge.Start ? childIndex : childIndex - 1;
 		int[] offsets = _split.SplitOffsets;
+		int boundaryIndex = Edge == CollapseEdge.Start ? 0 : offsets.Length - 1;
 		if (boundaryIndex < 0 || boundaryIndex >= offsets.Length)
 			return;
 
-		offsets[boundaryIndex] += Edge == CollapseEdge.Start ? delta : -delta;
+		// Only the center expands. Godot stores fixed edge sizes as signed offsets.
+		offsets[boundaryIndex] = Edge == CollapseEdge.Start ? targetSize : -targetSize;
 		_split.SplitOffsets = offsets;
 		RequestSplitLayout();
 	}
