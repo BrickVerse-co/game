@@ -4,7 +4,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using BrickVerse.Datamodel.Creator;
 using Godot;
 using static BrickVerse.Scripting.LogDispatcher;
@@ -14,6 +16,11 @@ namespace BrickVerse.Creator.UI;
 public partial class DebugConsole : Control
 {
 	private const int MaxLogLength = 16384;
+	private const string OutputLinkMetaPrefix = "output-link:";
+	private static readonly Regex OutputLinkPattern = new(
+		@"(?<url>https?://[^\s<>""']+)|(?<path>(?:(?:res|user)://[^\s<>""']+|(?:[A-Za-z]:[\\/]|\\\\|/|(?:[\w.-]+[\\/])+)[^\r\n<>""']*?\.[A-Za-z0-9]{1,12})(?=$|[\s)\],;:!?]))",
+		RegexOptions.Compiled | RegexOptions.IgnoreCase
+	);
 
 	private const int FontSizeStep = 2;
 	private const int MinFontSize = 8;
@@ -329,7 +336,8 @@ public partial class DebugConsole : Control
 		target.Pop();
 		target.AddImage(Icon(icon), 14, 14, new Color(tint));
 		target.PushColor(new Color(item.LogType == LogTypeEnum.Info ? "E7E8EA" : tint));
-		target.AddText("  " + item.Content.Replace("[lb]", "[").Replace("[rb]", "]"));
+		target.AddText("  ");
+		AddOutputMessage(target, item.Content.Replace("[lb]", "[").Replace("[rb]", "]"));
 		target.Pop();
 		if (!string.IsNullOrWhiteSpace(item.Source))
 		{
@@ -345,17 +353,53 @@ public partial class DebugConsole : Control
 		target.Newline();
 	}
 
+	private static void AddOutputMessage(RichTextLabel target, string message)
+	{
+		int textIndex = 0;
+		foreach (Match match in OutputLinkPattern.Matches(message))
+		{
+			string link = TrimOutputLink(match.Value);
+			if (link.Length == 0)
+				continue;
+
+			if (match.Index > textIndex)
+				target.AddText(message[textIndex..match.Index]);
+
+			target.PushMeta(OutputLinkMetaPrefix + link);
+			target.PushColor(new Color("92C5F5"));
+			target.AddText(link);
+			target.Pop();
+			target.Pop();
+			textIndex = match.Index + link.Length;
+		}
+
+		if (textIndex < message.Length)
+			target.AddText(message[textIndex..]);
+	}
+
+	private static string TrimOutputLink(string value)
+	{
+		return value.TrimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}');
+	}
+
 	internal static bool CanOpenSource(string source)
 	{
 		CreatorSession? session = CreatorService.CurrentSession;
 		if (session == null || string.IsNullOrWhiteSpace(source))
 			return false;
-		return System.IO.File.Exists(session.GlobalizePath(source));
+		return File.Exists(session.GlobalizePath(source));
 	}
 
 	internal void OnTraceClicked(Variant metadata)
 	{
 		string value = metadata.AsString();
+		if (value.StartsWith(OutputLinkMetaPrefix, StringComparison.Ordinal))
+		{
+			if (Input.IsKeyPressed(Key.Ctrl))
+				OpenOutputLink(value[OutputLinkMetaPrefix.Length..]);
+			return;
+		}
+
 		if (!value.StartsWith("trace:", StringComparison.Ordinal))
 			return;
 		string id = value["trace:".Length..];
@@ -363,5 +407,71 @@ public partial class DebugConsole : Control
 		if (item == null || item.SourceLine <= 0 || !CanOpenSource(item.Source))
 			return;
 		CreatorService.OpenFile(item.Source, item.SourceLine);
+	}
+
+	private static void OpenOutputLink(string value)
+	{
+		if (Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
+			&& (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+		{
+			OS.ShellOpen(uri.AbsoluteUri);
+			return;
+		}
+
+		CreatorSession? session = CreatorService.CurrentSession;
+		string absolutePath;
+		try
+		{
+			if (value.StartsWith("res://", StringComparison.OrdinalIgnoreCase)
+				|| value.StartsWith("user://", StringComparison.OrdinalIgnoreCase))
+			{
+				absolutePath = ProjectSettings.GlobalizePath(value);
+			}
+			else if (Path.IsPathRooted(value))
+			{
+				absolutePath = Path.GetFullPath(value);
+			}
+			else if (session != null)
+			{
+				absolutePath = session.GlobalizePath(value);
+			}
+			else
+			{
+				absolutePath = Path.GetFullPath(value);
+			}
+		}
+		catch (Exception exception) when (
+			exception is ArgumentException
+				or IOException
+				or InvalidOperationException
+				or NotSupportedException
+		)
+		{
+			return;
+		}
+
+		if (Directory.Exists(absolutePath))
+		{
+			OS.ShellOpen(absolutePath);
+			return;
+		}
+
+		if (!File.Exists(absolutePath))
+			return;
+
+		if (session != null)
+		{
+			try
+			{
+				CreatorService.OpenFile(session.LocalizePath(absolutePath));
+				return;
+			}
+			catch (InvalidOperationException)
+			{
+				// The path is outside the current project; open it with the OS instead.
+			}
+		}
+
+		OS.ShellOpen(absolutePath);
 	}
 }
