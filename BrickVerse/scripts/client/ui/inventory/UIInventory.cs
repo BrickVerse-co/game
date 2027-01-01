@@ -76,7 +76,7 @@ public partial class UIInventory : Control
 			return;
 		IsBackpackOpened = true;
 		_backpackAnim.Stop();
-		_backpackAnim.Play("appear");
+		PlayTransition("appear");
 	}
 
 	public void CloseBackpack()
@@ -85,7 +85,7 @@ public partial class UIInventory : Control
 			return;
 		IsBackpackOpened = false;
 		_backpackAnim.Stop();
-		_backpackAnim.Play("disappear");
+		PlayTransition("disappear");
 	}
 
 	private void OnChildEnterInventory(Instance child)
@@ -424,5 +424,12 @@ public partial class UIInventory : Control
 			CurrentSlotIndex = index;
 			_localplr.EquipTool(tool);
 		}
+	}
+	private void PlayTransition(string animation)
+	{
+		_backpackAnim.Play(animation);
+		if (BrickVerse.Client.Settings.ClientSettingsService.Instance?.Get<bool>(
+			BrickVerse.Client.Settings.ClientSettingKeys.General.ReducedMotion) == true)
+			_backpackAnim.Advance(_backpackAnim.CurrentAnimationLength);
 	}
 }

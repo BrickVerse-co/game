@@ -8,6 +8,7 @@ public static class ClientSettingKeys
 {
 	public static class General
 	{
+		public const string ReducedMotion = "general.reduced_motion";
 		public const string CtrlLock = "general.ctrl_lock";
 		public const string MasterVolume = "general.master_volume";
 		public const string CameraSensitivity = "general.camera_sensitivity";

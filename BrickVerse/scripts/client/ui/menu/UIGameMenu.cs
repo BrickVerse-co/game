@@ -1,358 +1,426 @@
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
 using System;
 using System.Collections.Generic;
-using BrickVerse.Shared;
+using BrickVerse.Client.Settings;
+using BrickVerse.Datamodel;
+using BrickVerse.Shared.Settings;
 using Godot;
 
 namespace BrickVerse.Client.UI;
 
 public partial class UIGameMenu : Control
 {
-	public Vector2 GameMenuSize = new(1120, 640);
-	private readonly Dictionary<GameMenuViewEnum, UIMenuViewBase> _loadedViews = [];
-	private UIMenuViewBase? _currentView = null;
-
-	[Export]
-	private AnimationPlayer _animPlay = null!;
-
-	[Export]
-	private Control _viewContainer = null!;
-
-	[Export]
-	private Control _firstFocus = null!;
-
-	[Export]
-	private Control _gameMenuPanel = null!;
-
-	[Export]
-	private Label _gameTitle = null!;
-
-	[Export]
-	private Label _viewTitle = null!;
-
-	[Export]
-	private Button _resumeButton = null!;
-
-	[Export]
-	private Button _leaveButton = null!;
-
-	[Export]
-	private Button _closeButton = null!;
-
-	[Export]
-	private Control _contentPanel = null!;
-
-	[Export]
-	private Button _inviteFriendsButton = null!;
-
-	[Export]
-	private Button _controlsButton = null!;
-
-	[Export]
-	private Button _moreButton = null!;
-
-	[Export]
-	private Control _navigationPanel = null!;
-
-	[Export]
-	private Control _contentHeader = null!;
-
-	[Export]
-	private Button _contentCloseButton = null!;
-
-	[Export]
-	private Button _screenshotButton = null!;
-
-	[Export]
-	private Button _respawnButton = null!;
-	private Button _recordClipButton = null!;
-	private Button _editClipButton = null!;
-	private readonly List<Button> _railButtons = [];
-
-	public bool IsShowing = false;
-
+	public enum GameMenuViewEnum { Overview, Players, Report, Settings }
 	public CoreUIRoot CoreUI = null!;
+	public bool IsShowing { get; private set; }
 	public event Action<bool>? IsShowingChanged;
 	public event Action<GameMenuViewEnum>? ViewChanged;
-	private readonly List<UIMenuTabButton> _tabButtons = [];
+
+	private readonly Dictionary<Control, bool> _hudVisibility = new();
+	private readonly Font _regular = GD.Load<Font>("res://assets/fonts/built-in/Geist-Regular.ttf");
+	private readonly Font _medium = GD.Load<Font>("res://assets/fonts/built-in/Geist-Medium.ttf");
+	private readonly Font _bold = GD.Load<Font>("res://assets/fonts/built-in/Geist-SemiBold.ttf");
+	private PanelContainer _card = null!;
+	private VBoxContainer _stack = null!;
+	private Button? _focus;
+	private bool _touch;
+	private bool _reset;
+	private bool _advanced;
+	private GameMenuViewEnum? _page;
+	private string _title = "";
+	private bool _canReset;
 
 	public override void _Ready()
 	{
-		Visible = false;
-		if (_resumeButton != _closeButton)
-			_resumeButton.Pressed += HideMenu;
-		_closeButton.Pressed += HideMenu;
-		_leaveButton.Pressed += LeaveGame;
-		_inviteFriendsButton.Pressed += CopyInviteLink;
-		_controlsButton.Pressed += OpenSettings;
-		_moreButton.Pressed += OpenOverview;
-		_contentCloseButton.Pressed += CloseContent;
-		_screenshotButton.Pressed += TakeScreenshot;
-		_recordClipButton = new Button
+		Hide();
+		var scrim = new ColorRect { Color = new Color(0, 0, 0, .49f) };
+		AddChild(scrim);
+		scrim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		var center = new CenterContainer();
+		AddChild(center);
+		center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		_card = new PanelContainer();
+		center.AddChild(_card);
+		Resized += ResizeCard;
+	}
+
+	public override void _UnhandledInput(InputEvent input)
+	{
+		if (input.IsActionPressed("toggle_menu"))
 		{
-			Text = "Record Clip",
-			TooltipText = "Record a portrait BrickVerse Clip",
-		};
-		_screenshotButton.GetParent().AddChild(_recordClipButton);
-		_screenshotButton.GetParent().MoveChild(_recordClipButton, _screenshotButton.GetIndex());
-		_recordClipButton.Pressed += ToggleClipRecording;
-		_editClipButton = new Button { Text = "Clip Studio", TooltipText = "Edit and publish a recorded Clip" };
-		_screenshotButton.GetParent().AddChild(_editClipButton);
-		_editClipButton.Pressed += OpenClipStudio;
-		_respawnButton.Pressed += Respawn;
-		Resized += RefreshSize;
-		_railButtons.AddRange([_inviteFriendsButton, _controlsButton]);
-		_railButtons.AddRange(_tabButtons);
-	}
-
-	public override void _ExitTree()
-	{
-		if (_resumeButton != _closeButton)
-			_resumeButton.Pressed -= HideMenu;
-		_closeButton.Pressed -= HideMenu;
-		_leaveButton.Pressed -= LeaveGame;
-		_inviteFriendsButton.Pressed -= CopyInviteLink;
-		_controlsButton.Pressed -= OpenSettings;
-		_moreButton.Pressed -= OpenOverview;
-		_contentCloseButton.Pressed -= CloseContent;
-		_screenshotButton.Pressed -= TakeScreenshot;
-		_recordClipButton.Pressed -= ToggleClipRecording;
-		_editClipButton.Pressed -= OpenClipStudio;
-		_respawnButton.Pressed -= Respawn;
-		Resized -= RefreshSize;
-		base._ExitTree();
-	}
-
-	private void LeaveGame() => CoreUI.Root.Entry?.LeaveGame();
-
-	private void TakeScreenshot()
-	{
-		HideMenu();
-		CoreUI.Root.Capture.TakePhoto();
-	}
-
-	private void ToggleClipRecording()
-	{
-		HideMenu();
-		if (CoreUI.Root.Capture.IsClipRecording)
-			CoreUI.Root.Capture.StopClipRecording();
-		else
-			CoreUI.Root.Capture.StartClipRecording();
-	}
-
-	private void OpenClipStudio()
-	{
-		var capture = CoreUI.Root.Capture;
-		BrickVerse.Client.UI.Capture.ClipStudioWindow.Open(this, "engine", capture.LastClipGameId, capture.CurrentClipPath);
-	}
-
-	private void Respawn()
-	{
-		if (!CoreUI.Service.CanRespawn)
-			return;
-		HideMenu();
-		CoreUI.Root.Players.LocalPlayer.Kill();
-	}
-
-	private void CopyInviteLink()
-	{
-		if (CoreUI.Root.IsLocalTest)
-		{
-			CoreUI.NotificationCenter.FireMessage(
-				"Publish the experience before inviting friends.",
-				"Invite unavailable"
-			);
-			return;
+			GetViewport().SetInputAsHandled();
+			if (_advanced) SwitchView(GameMenuViewEnum.Settings);
+			else if (_reset || _page.HasValue) ShowMain();
+			else ToggleMenu();
 		}
-		DisplayServer.ClipboardSet($"https://brickverse.gg/worlds/{CoreUI.Root.WorldID}");
-		CoreUI.NotificationCenter.FireMessage(
-			"The experience link was copied to your clipboard.",
-			"Invite friends"
-		);
-	}
-
-	private void OpenSettings()
-	{
-		SwitchView(GameMenuViewEnum.Settings);
-		if (
-			_loadedViews.TryGetValue(GameMenuViewEnum.Settings, out UIMenuViewBase? view)
-			&& view is UIMenuSettings settings
-		)
-			settings.SwitchToGameSettings();
-	}
-
-	private void OpenOverview() => SwitchView(GameMenuViewEnum.Overview);
-
-	private void CloseContent()
-	{
-		_currentView?.HideView();
-		_contentPanel.Visible = false;
-		_navigationPanel.Visible = true;
-		_firstFocus.GrabFocus();
-	}
-
-	public override void _UnhandledInput(InputEvent @event)
-	{
-		if (@event.IsActionPressed("toggle_menu"))
+		else if (IsShowing && input.IsActionPressed("toggle_leaderboard"))
 		{
-			ToggleMenu();
+			GetViewport().SetInputAsHandled();
+			SwitchView(GameMenuViewEnum.Players);
 		}
-		base._UnhandledInput(@event);
-	}
-
-	public void RegisterTabButton(UIMenuTabButton tabbtn)
-	{
-		_tabButtons.Add(tabbtn);
 	}
 
 	public void ToggleMenu()
 	{
-		if (IsShowing)
-		{
-			HideMenu();
-		}
-		else
-		{
-			ShowMenu();
-		}
+		if (IsShowing) HideMenu();
+		else ShowMenu();
 	}
 
 	public void ShowMenu()
 	{
-		if (IsShowing)
+		if (IsShowing) return;
+		var world = CoreUI.Root;
+		_title = string.IsNullOrWhiteSpace(world.UniverseName)
+			? (world.IsLocalTest ? "Local Playtest" : "BrickVerse Experience") : world.UniverseName;
+		_touch = world.Input.IsTouchscreen;
+		_canReset = CoreUI.Service.CanRespawn;
+		foreach (string path in new[] { "MenuButton", "Inventory", "Chat", "HealthBar", "JumpButton", "LeaderboardOpener", "Playerlist" })
 		{
-			return;
+			if (GetParent().GetNodeOrNull<Control>(path) is not { } hud) continue;
+			if (path == "Playerlist" && !_touch) continue;
+			_hudVisibility[hud] = hud.Visible;
+			hud.Hide();
 		}
 		IsShowing = true;
-		_animPlay.Play("appear");
-		Visible = true;
-		_firstFocus.GrabFocus();
-		IsShowingChanged?.Invoke(IsShowing);
-		CoreUI.Root.Input.IsMenuOpened = true;
-		_gameTitle.Text = string.IsNullOrWhiteSpace(CoreUI.Root.UniverseName)
-			? (CoreUI.Root.IsLocalTest ? "Local Playtest" : "BrickVerse Experience")
-			: CoreUI.Root.UniverseName;
-		_respawnButton.Disabled = !CoreUI.Service.CanRespawn;
-		_recordClipButton.Text = CoreUI.Root.Capture.IsClipRecording ? "Stop Clip" : "Record Clip";
-		_editClipButton.Visible = CoreUI.Root.Capture.CurrentClipPath != null;
-		_contentPanel.Visible = false;
-		_navigationPanel.Visible = true;
-		RefreshSize();
-	}
-
-	private void RefreshSize()
-	{
-		Vector2 viewport = GetViewportRect().Size;
-		bool narrow = viewport.X < 850;
-		float inset = narrow ? 8f : 24f;
-		_gameMenuPanel.Position = new Vector2(inset, inset);
-		_gameMenuPanel.Size = new Vector2(
-			Mathf.Max(0, viewport.X - inset * 2),
-			Mathf.Max(0, viewport.Y - inset * 2)
-		);
-		if (_contentPanel.Visible)
-			_navigationPanel.Visible = !narrow;
-		_contentHeader.Visible = narrow && _contentPanel.Visible;
-		Control header = GetNode<Control>("Shell/Navigation/Margin/Layout/Header");
-		bool compact = viewport.Y < 620;
-		header.CustomMinimumSize = new Vector2(0, 48);
-		float buttonHeight = compact
-			? Mathf.Clamp((viewport.Y - 190f) / Mathf.Max(1, _railButtons.Count), 34f, 52f)
-			: 52f;
-		foreach (Button button in _railButtons)
-			button.CustomMinimumSize = new Vector2(button.CustomMinimumSize.X, buttonHeight);
+		world.Input.IsMenuOpened = true;
+		Show();
+		ShowMain();
+		IsShowingChanged?.Invoke(true);
 	}
 
 	public void HideMenu()
 	{
-		if (!IsShowing)
-		{
-			return;
-		}
-		GetViewport().GuiReleaseFocus();
+		if (!IsShowing) return;
 		IsShowing = false;
-		_animPlay.Stop(true);
-		_animPlay.Play("disappear");
+		GetViewport().GuiReleaseFocus();
+		Hide();
+		foreach (var (hud, visible) in _hudVisibility)
+			if (IsInstanceValid(hud)) hud.Visible = visible;
+		_hudVisibility.Clear();
 		CoreUI.Root.Input.IsMenuOpened = false;
-		IsShowingChanged?.Invoke(IsShowing);
-		_currentView?.HideView();
+		IsShowingChanged?.Invoke(false);
 	}
 
-	public void SwitchView(GameMenuViewEnum switchTo)
+	private static StyleBoxFlat Surface(string color, int radius, int inset = 0, string? border = null)
 	{
-		// Hide the current view if it exists
-		if (_currentView != null)
+		var style = new StyleBoxFlat { BgColor = new Color(color) };
+		style.SetCornerRadiusAll(radius);
+		style.SetContentMarginAll(inset);
+		if (border != null)
 		{
-			_currentView.Visible = false;
-			_currentView.HideView();
+			style.BorderColor = new Color(border);
+			style.SetBorderWidthAll(1);
 		}
+		return style;
+	}
 
-		// Check if the view is already loaded
-		if (!_loadedViews.TryGetValue(switchTo, out UIMenuViewBase? view))
+	private static Label Copy(string text, int size = 14, string color = "F2F2F2", Font? font = null)
+	{
+		var label = new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore };
+		label.AddThemeFontSizeOverride("font_size", size);
+		label.AddThemeColorOverride("font_color", new Color(color));
+		if (font != null) label.AddThemeFontOverride("font", font);
+		return label;
+	}
+
+	private Button ActionRow(Control parent, string text, Action action, bool primary = false,
+		bool danger = false, string shortcut = "", bool flat = false)
+	{
+		var button = new Button
 		{
-			string pathToLoad = switchTo switch
-			{
-				GameMenuViewEnum.Overview => "res://scenes/client/ui/menu/views/overview.tscn",
-				GameMenuViewEnum.Players => "res://scenes/client/ui/menu/views/players.tscn",
-				GameMenuViewEnum.Report => "res://scenes/client/ui/menu/views/report.tscn",
-				GameMenuViewEnum.Settings => "res://scenes/client/ui/menu/views/settings.tscn",
-				_ => throw new ArgumentOutOfRangeException(
-					nameof(switchTo),
-					$"No scene defined for {switchTo}"
-				),
-			};
-
-			PackedScene scene = GD.Load<PackedScene>(pathToLoad);
-			if (scene != null)
-			{
-				view = scene.Instantiate<UIMenuViewBase>();
-				_viewContainer.AddChild(view);
-				_loadedViews[switchTo] = view;
-			}
-			else
-			{
-				BV.PrintErr("Failed to load settings scene at: " + pathToLoad);
-				return;
-			}
-		}
-
-		// Update first focus
-		foreach (UIMenuTabButton tabBtn in _tabButtons)
-		{
-			if (view.FirstFocus != null)
-			{
-				tabBtn.FocusNeighborBottom = tabBtn.GetPathTo(view.FirstFocus);
-			}
-		}
-
-		// Show the new view
-		view.Menu = this;
-		_contentPanel.Visible = true;
-		bool narrow = GetViewportRect().Size.X < 850;
-		_navigationPanel.Visible = !narrow;
-		_contentHeader.Visible = narrow;
-		_viewTitle.Text = switchTo switch
-		{
-			GameMenuViewEnum.Overview => "Overview",
-			GameMenuViewEnum.Players => "Players",
-			GameMenuViewEnum.Report => "Safety & Report",
-			GameMenuViewEnum.Settings => "Settings",
-			_ => "Menu",
+			Text = text, Alignment = flat ? HorizontalAlignment.Left : HorizontalAlignment.Center,
+			CustomMinimumSize = new(0, flat ? (_touch ? 42 : 36) : 40),
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
 		};
-		view.ShowView();
-		view.Visible = true;
-		ViewChanged?.Invoke(switchTo);
-		_currentView = view;
+		button.AddThemeFontOverride("font", primary ? _bold : _medium);
+		button.AddThemeFontSizeOverride("font_size", _touch ? 15 : 14);
+		string foreground = primary ? "181818" : danger ? "F1A1A1" : "F2F2F2";
+		string background = primary ? "F2F2F2" : flat ? "00000000" : danger ? "292323" : "282828";
+		foreach (string state in new[] { "normal", "hover", "pressed", "disabled" })
+		{
+			string fill = state == "normal" || state == "disabled" ? background
+				: primary ? "DEDEDE" : state == "hover" ? "343434" : "424242";
+			var box = Surface(fill, flat ? 5 : 7, 0, flat || primary ? null : danger ? "624444" : "424242");
+			box.ContentMarginLeft = box.ContentMarginRight = 11;
+			button.AddThemeStyleboxOverride(state, box);
+			button.AddThemeColorOverride(state == "normal" ? "font_color" : "font_" + state + "_color",
+				new Color(state == "disabled" ? "777777" : foreground));
+		}
+		button.AddThemeColorOverride("font_focus_color", new Color(foreground));
+		var focus = Surface("00000000", 5, 0, "B0B0B0");
+		focus.SetExpandMarginAll(2);
+		if (primary && flat) focus.BorderColor = Colors.Transparent;
+		button.AddThemeStyleboxOverride("focus", focus);
+		if (!_touch && shortcut.Length > 0)
+		{
+			var key = Copy(shortcut, 12, primary ? "555555" : "AAAAAA");
+			button.AddChild(key);
+			key.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterRight);
+			key.Position -= new Vector2(12, 0);
+		}
+		button.Pressed += action;
+		parent.AddChild(button);
+		_focus ??= button;
+		return button;
 	}
 
-	public enum GameMenuViewEnum
+	private void ResizeCard()
 	{
-		Overview,
-		Players,
-		Report,
-		Settings,
+		if (_card == null) return;
+		float width = _reset ? 440 : _page.HasValue ? 710 : 340;
+		float height = _reset ? 222 : _page.HasValue ? 452 : _touch ? 360 : 326;
+		_card.CustomMinimumSize = new(Math.Min(width, Size.X - 24), Math.Min(height, Size.Y - 24));
+	}
+
+	private void Begin(string title, string subtitle, bool main = false)
+	{
+		_focus = null;
+		_advanced = false;
+		foreach (var child in _card.GetChildren())
+		{
+			_card.RemoveChild(child);
+			child.QueueFree();
+		}
+		ResizeCard();
+		_card.AddThemeStyleboxOverride("panel", Surface("181818F7", 7, main ? 11 : 18, "424242"));
+		var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+		_card.AddChild(scroll);
+		_stack = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+		_stack.AddThemeConstantOverride("separation", main ? 4 : 10);
+		scroll.AddChild(_stack);
+		var row = new HBoxContainer();
+		_stack.AddChild(row);
+		var heading = Copy(title, 20, font: _bold);
+		heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		if (main) heading.Text = " " + title;
+		row.AddChild(heading);
+		if (main)
+		{
+			if (!_touch) row.AddChild(Copy("ESC    ", 12, "AAAAAA", _medium));
+		}
+		else
+		{
+			var close = ActionRow(row, "×", () =>
+			{
+				if (_advanced) SwitchView(GameMenuViewEnum.Settings);
+				else ShowMain();
+			}, flat: true);
+			close.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+			close.CustomMinimumSize = new(32, 26);
+			close.TooltipText = "Back to game menu";
+			_focus = null;
+		}
+		if (subtitle.Length > 0)
+		{
+			var sub = Copy(main ? "  " + subtitle : subtitle, 12, "AAAAAA");
+			sub.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+			_stack.AddChild(sub);
+		}
+	}
+
+	private void Rule()
+	{
+		var line = new ColorRect { Color = new Color("363636"), CustomMinimumSize = new(0, 1) };
+		var margins = new MarginContainer();
+		margins.AddThemeConstantOverride("margin_left", 4);
+		margins.AddThemeConstantOverride("margin_right", 4);
+		margins.AddChild(line);
+		_stack.AddChild(margins);
+	}
+
+	private void ShowMain()
+	{
+		_page = null;
+		_reset = false;
+		Begin("Game menu", _title, true);
+		if (!_touch)
+		{
+			Rule();
+			_stack.AddChild(new Control { CustomMinimumSize = new(0, 2) });
+		}
+		else _stack.AddChild(new Control { CustomMinimumSize = new(0, 4) });
+		ActionRow(_stack, "Resume", HideMenu, primary: true, shortcut: "Esc", flat: true);
+		ActionRow(_stack, "Players", () => SwitchView(GameMenuViewEnum.Players), shortcut: "Tab", flat: true);
+		ActionRow(_stack, "Settings", () => SwitchView(GameMenuViewEnum.Settings), flat: true);
+		ActionRow(_stack, _touch ? "Safety and reporting" : "Report a problem",
+			() => SwitchView(GameMenuViewEnum.Report), flat: true);
+		if (!_touch) Rule();
+		ActionRow(_stack, "Reset character", ConfirmReset, flat: true).Disabled = !_canReset;
+		ActionRow(_stack, "Leave world", () => CoreUI.Root.Entry?.LeaveGame(), danger: true, flat: true);
+		FocusFirst();
+	}
+
+	private void FocusFirst()
+	{
+		if (!_touch && _focus != null) _focus.GrabFocus();
+	}
+
+	private void ConfirmReset()
+	{
+		_reset = true;
+		Begin("Reset character?", "");
+		var warning = Copy("Your character will respawn. Any unsaved progress in this world may be lost.", 15, "AAAAAA");
+		warning.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		_stack.AddChild(warning);
+		_stack.AddChild(new Control { CustomMinimumSize = new(0, 38) });
+		var actions = new HBoxContainer();
+		actions.AddThemeConstantOverride("separation", 20);
+		_stack.AddChild(actions);
+		ActionRow(actions, "Cancel", ShowMain);
+		ActionRow(actions, "Reset", () =>
+		{
+			if (!CoreUI.Service.CanRespawn) return;
+			HideMenu();
+			CoreUI.Root.Players.LocalPlayer?.Kill();
+		}, danger: true);
+		FocusFirst();
+	}
+
+		public void SwitchView(GameMenuViewEnum page)
+	{
+		_page = page;
+		_reset = false;
+		Begin(page == GameMenuViewEnum.Report ? "Safety and reporting" : page.ToString(),
+			page == GameMenuViewEnum.Settings ? "Changes apply immediately" : _title);
+		var body = new HBoxContainer { Vertical = Size.X < 550 };
+		body.AddThemeConstantOverride("separation", 20);
+		_stack.AddChild(body);
+		var rail = new BoxContainer { Vertical = Size.X >= 550, CustomMinimumSize = new(Size.X < 550 ? 0 : 166, 0) };
+		body.AddChild(rail);
+		foreach (var section in Enum.GetValues<GameMenuViewEnum>())
+		{
+			var button = ActionRow(rail, section == GameMenuViewEnum.Report ? "Safety" : section.ToString(),
+				() => SwitchView(section), flat: true);
+			if (Size.X < 550) button.ClipText = true;
+			if (section == page) button.AddThemeStyleboxOverride("normal", Surface("303030", 6, 10));
+		}
+		var content = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+		content.AddThemeConstantOverride("separation", 5);
+		body.AddChild(content);
+		if (page == GameMenuViewEnum.Settings) Settings(content);
+		else if (page == GameMenuViewEnum.Players) Players(content);
+		else if (page == GameMenuViewEnum.Report)
+		{
+			ActionRow(content, "Report this world", () =>
+				OS.ShellOpen("https://brickverse.gg/report?type=universe&id=" + CoreUI.Root.WorldID))
+				.Disabled = CoreUI.Root.IsLocalTest;
+			ActionRow(content, "Report a player", () => SwitchView(GameMenuViewEnum.Players));
+		}
+		else
+		{
+			ActionRow(content, "Copy invite link", () =>
+			{
+				DisplayServer.ClipboardSet("https://brickverse.gg/worlds/" + CoreUI.Root.WorldID);
+				CoreUI.NotificationCenter.FireMessage("The experience link was copied to your clipboard.", "Invite friends");
+			}).Disabled = CoreUI.Root.IsLocalTest;
+			ActionRow(content, "Screenshot", () => { HideMenu(); CoreUI.Root.Capture.TakePhoto(); });
+			var capture = CoreUI.Root.Capture;
+			ActionRow(content, capture.IsClipRecording ? "Stop clip" : "Record clip", () =>
+			{
+				HideMenu();
+				if (capture.IsClipRecording) capture.StopClipRecording();
+				else capture.StartClipRecording();
+			});
+			if (capture.CurrentClipPath != null)
+				ActionRow(content, "Clip Studio", () => Capture.ClipStudioWindow.Open(this, "engine", capture.LastClipGameId, capture.CurrentClipPath));
+		}
+		var done = ActionRow(_stack, "Done", HideMenu, primary: true);
+		done.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+		done.CustomMinimumSize = new(148, 40);
+		ViewChanged?.Invoke(page);
+		FocusFirst();
+	}
+
+	private void Players(VBoxContainer content)
+	{
+		foreach (var player in CoreUI.Root.Players.GetPlayers())
+		{
+			var row = new HBoxContainer { Vertical = Size.X < 520 };
+			content.AddChild(row);
+			var name = Copy(player.Name, 14, font: _medium);
+			name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+			name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+			row.AddChild(name);
+			ActionRow(row, "Profile", () => OS.ShellOpen("https://brickverse.gg/users/" + player.UserID));
+			if (player == CoreUI.Root.Players.LocalPlayer) continue;
+			var voice = CoreUI.Root.VoiceChat;
+			var mute = ActionRow(row, voice.IsPlayerMuted(player) ? "Unmute" : "Mute", () =>
+			{
+				voice.TogglePlayerMuted(player);
+				SwitchView(GameMenuViewEnum.Players);
+			});
+			mute.Disabled = !player.CanVoiceChat;
+			ActionRow(row, "Report", () => OS.ShellOpen("https://brickverse.gg/report?type=user&id=" + player.UserID), danger: true);
+		}
+	}
+
+	private void Settings(VBoxContainer content)
+	{
+		var settings = ClientSettingsService.Instance;
+		void Row(string title, Control control)
+		{
+			var row = new HBoxContainer { CustomMinimumSize = new(0, 48) };
+			content.AddChild(row);
+			var label = Copy(title, 14, font: _medium);
+			label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+			row.AddChild(label);
+			control.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+			row.AddChild(control);
+			content.AddChild(new ColorRect { Color = new Color("424242"), CustomMinimumSize = new(0, 1) });
+		}
+
+		OptionButton Select(string title, string[] options, int index)
+		{
+			var select = new OptionButton { CustomMinimumSize = new(Size.X < 600 ? 110 : 208, 38) };
+			select.AddThemeFontOverride("font", _regular);
+			select.AddThemeFontSizeOverride("font_size", 13);
+			select.AddThemeStyleboxOverride("normal", Surface("171717", 6, 8, "424242"));
+			select.AddThemeStyleboxOverride("hover", Surface("282828", 6, 8, "555555"));
+			foreach (string option in options) select.AddItem(option);
+			select.Select(index);
+			Row(title, select);
+			return select;
+		}
+
+		var graphics = Select("Graphics quality", Enum.GetNames<GraphicsPreset>(),
+			(int)settings.Get<GraphicsPreset>(SharedSettingKeys.Graphics.Preset));
+		graphics.ItemSelected += index => settings.Set(SharedSettingKeys.Graphics.Preset, (GraphicsPreset)index);
+		if (!_touch)
+		{
+			var display = Select("Display mode", ["Windowed", "Fullscreen"],
+				settings.Get<bool>(SharedSettingKeys.Display.Fullscreen) ? 1 : 0);
+			display.ItemSelected += index => settings.Set(SharedSettingKeys.Display.Fullscreen, index == 1);
+		}
+		var volume = new HBoxContainer();
+		var slider = new HSlider { MaxValue = 100, Step = 1, CustomMinimumSize = new(Size.X < 600 ? 72 : 154, 0),
+			Value = settings.Get<float>(ClientSettingKeys.General.MasterVolume) };
+		var percent = Copy(slider.Value + "%", 12, "AAAAAA");
+		volume.AddChild(slider);
+		volume.AddChild(percent);
+		Row("Master volume", volume);
+		slider.ValueChanged += value =>
+		{
+			percent.Text = value + "%";
+			settings.Set(ClientSettingKeys.General.MasterVolume, (float)value);
+		};
+		var voice = CoreUI.Root.VoiceChat;
+		var microphone = new CheckButton { ButtonPressed = voice.MicrophoneEnabled,
+			Disabled = CoreUI.Root.Players.LocalPlayer?.CanVoiceChat != true };
+		microphone.Toggled += voice.SetMicrophoneEnabled;
+		Row("Voice chat", microphone);
+		var motion = new CheckButton { ButtonPressed = settings.Get<bool>(ClientSettingKeys.General.ReducedMotion) };
+		motion.Toggled += enabled => settings.Set(ClientSettingKeys.General.ReducedMotion, enabled);
+		Row("Reduced motion", motion);
+		ActionRow(content, "All settings", () =>
+		{
+			Begin("Settings", "Changes apply immediately");
+			_advanced = true;
+			var scene = GD.Load<PackedScene>("res://scenes/client/ui/menu/views/settings.tscn");
+			var view = scene.Instantiate<UIMenuSettings>();
+			view.Menu = this;
+			view.CustomMinimumSize = new(0, 350);
+			_stack.AddChild(view);
+			view.ShowView();
+		});
 	}
 }
