@@ -674,6 +674,21 @@ public sealed partial class BrickversianModel : CharacterModel
 			Clothing.ClothingType.TShirt
 		);
 
+		Texture2D? previewShirt = _previewShirt;
+		Texture2D? previewPants = _previewPants;
+		if (previewShirt != null || previewPants != null)
+		{
+			Texture2D? torso = previewShirt ?? previewPants;
+			SetClothingTexture(_torsoMat, _transparentTorsoMat, torso);
+			SetClothingTexture(_leftArmMat, _transparentLeftArmMat, previewShirt);
+			SetClothingTexture(_rightArmMat, _transparentRightArmMat, previewShirt);
+			SetClothingTexture(_leftLegMat, _transparentLeftLegMat, previewPants);
+			SetClothingTexture(_rightLegMat, _transparentRightLegMat, previewPants);
+			SetClothingTexture(_leftHandMat, _transparentLeftHandMat, null);
+			SetClothingTexture(_rightHandMat, _transparentRightHandMat, null);
+			return;
+		}
+
 		// T-Shirt: front torso only.
 		// Shirt: torso and arms, excluding hands.
 		// Pants: torso and legs.
@@ -1272,21 +1287,11 @@ public sealed partial class BrickversianModel : CharacterModel
 			? $"Accessory_{asset.ID}"
 			: asset.Name;
 		accessory.Size = Vector3.One;
-		string kind = (asset.AccessoryType ?? asset.Type ?? "")
-			.Replace("_", "")
-			.Replace("-", "")
-			.Replace(" ", "")
-			.ToLowerInvariant();
-		accessory.TargetAttachment = kind switch
-		{
-			"neckaccessory" or "frontaccessory" or "backaccessory" or "shoulderaccessory" =>
-				CharacterAttachmentEnum.UpperTorso,
-			"waistaccessory" => CharacterAttachmentEnum.LowerTorso,
-			_ => CharacterAttachmentEnum.Head,
-		};
+		accessory.TargetAttachment = MarketplaceRig.AttachmentFor(asset.AccessoryType ?? asset.Type);
 		APIPosition3 position = asset.MeshPosition ?? new APIPosition3();
-		mesh.LocalPosition =
-			new Vector3(position.X, position.Y, position.Z) * Mesh.ImportedAssetScale;
+		mesh.LocalPosition = MarketplaceRig.ToLocal(
+			new Vector3(position.X, position.Y, position.Z)
+		);
 		return accessory;
 	}
 
@@ -1327,6 +1332,29 @@ public sealed partial class BrickversianModel : CharacterModel
 	internal void QueueRenderCloth()
 	{
 		_updateClothDirty = true;
+	}
+
+	private Texture2D? _previewShirt;
+	private Texture2D? _previewPants;
+
+	/// <summary>Shows unpublished clothing or a face on a standalone preview rig.</summary>
+	internal void SetPreviewTexture(string marketplaceType, Texture2D texture)
+	{
+		switch (marketplaceType)
+		{
+			case "Shirt":
+				_previewShirt = texture;
+				QueueRenderCloth();
+				break;
+			case "Pants":
+				_previewPants = texture;
+				QueueRenderCloth();
+				break;
+			default:
+				_headMat.SetShaderParameter(_faceTexParam, texture);
+				_headMat.SetShaderParameter(_faceEnabledParam, true);
+				break;
+		}
 	}
 
 	public void SetAnimationOverrideTo(bool to)

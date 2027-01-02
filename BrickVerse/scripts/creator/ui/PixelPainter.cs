@@ -19,7 +19,9 @@ internal sealed partial class PixelPainter : Window
 	private readonly Button _redo = new() { Text = "Redo" };
 	private string _path = "";
 
-	public static void Open()
+	public static void Open() => Open(false);
+
+	private static void Open(bool clothing)
 	{
 		if (IsInstanceValid(_active))
 		{
@@ -27,9 +29,9 @@ internal sealed partial class PixelPainter : Window
 			return;
 		}
 
-		_active = new PixelPainter { Visible = false };
+		_active = new PixelPainter { Visible = false, _clothing = clothing };
 		CreatorService.Interface.AddChild(_active);
-		_active.PopupCenteredClamped(new Vector2I(900, 740));
+		_active.PopupCenteredClamped(clothing ? new Vector2I(1240, 780) : new Vector2I(900, 740));
 	}
 
 	public override void _Ready()
@@ -47,18 +49,28 @@ internal sealed partial class PixelPainter : Window
 		margin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 		foreach (string edge in new[] { "left", "top", "right", "bottom" })
 			margin.AddThemeConstantOverride("margin_" + edge, 12);
-		var layout = new VBoxContainer();
-		margin.AddChild(layout);
+		var columns = new HBoxContainer();
+		columns.AddThemeConstantOverride("separation", 12);
+		margin.AddChild(columns);
+		var layout = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+		columns.AddChild(layout);
 		layout.AddThemeConstantOverride("separation", 8);
 		var files = new HFlowContainer();
 		layout.AddChild(files);
-		files.AddChild(new Label { Text = "Width" });
-		files.AddChild(_width);
-		files.AddChild(new Label { Text = "Height" });
-		files.AddChild(_height);
-		AddButton(files, "New", () => ConfirmDiscard(() => Reset(Image.CreateEmpty(
-			(int)_width.Value, (int)_height.Value, false, Image.Format.Rgba8
-		), "")));
+		if (!_clothing)
+		{
+			files.AddChild(new Label { Text = "Width" });
+			files.AddChild(_width);
+			files.AddChild(new Label { Text = "Height" });
+			files.AddChild(_height);
+		}
+		AddButton(files, "New", () => ConfirmDiscard(() =>
+		{
+			if (_clothing)
+				NewClothing(_typeIndex);
+			else
+				Reset(Image.CreateEmpty((int)_width.Value, (int)_height.Value, false, Image.Format.Rgba8), "");
+		}));
 		AddButton(files, "Open PNG", () => ConfirmDiscard(() => ChooseFile(false)));
 		AddButton(files, "Save PNG", () => ChooseFile(true));
 
@@ -98,6 +110,30 @@ internal sealed partial class PixelPainter : Window
 		tools.AddChild(grid);
 		grid.Toggled += enabled => { _canvas.Grid = enabled; _canvas.QueueRedraw(); };
 
+		var brush = new SpinBox { MinValue = 1, MaxValue = 64, Value = 1, Prefix = "Brush" };
+		tools.AddChild(brush);
+		brush.ValueChanged += value => _canvas.BrushSize = (int)value;
+		var mirror = new CheckButton { Text = "Mirror" };
+		tools.AddChild(mirror);
+		mirror.Toggled += enabled => _canvas.Mirror = enabled;
+
+		var swatches = new HFlowContainer();
+		layout.AddChild(swatches);
+		foreach (string hex in new[]
+		{
+			"000000", "FFFFFF", "9CA3AF", "4B5563", "EF4444", "F97316", "FACC15", "22C55E",
+			"14B8A6", "38BDF8", "4B8CFF", "1E3A8A", "8B5CF6", "EC4899", "8B5E3C", "F2C9A0",
+		})
+		{
+			var value = new Color(hex);
+			var swatch = new Button { CustomMinimumSize = new(22, 22), TooltipText = "#" + hex };
+			var style = new StyleBoxFlat { BgColor = value };
+			foreach (string state in new[] { "normal", "hover", "pressed", "focus" })
+				swatch.AddThemeStyleboxOverride(state, style);
+			swatches.AddChild(swatch);
+			swatch.Pressed += () => color.Color = _canvas.Ink = value;
+		}
+
 		var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
 		layout.AddChild(scroll);
 		scroll.AddChild(_canvas);
@@ -112,7 +148,13 @@ internal sealed partial class PixelPainter : Window
 		zoom.ValueChanged += value => _canvas.Zoom = (int)value;
 		_canvas.Changed += Refresh;
 		_canvas.ZoomChanged += value => zoom.SetValueNoSignal(value);
-		Reset(Image.CreateEmpty(64, 64, false, Image.Format.Rgba8), "");
+		if (_clothing)
+		{
+			columns.AddChild(BuildClothingPanel());
+			NewClothing(0);
+		}
+		else
+			Reset(Image.CreateEmpty(64, 64, false, Image.Format.Rgba8), "");
 	}
 
 	private static SpinBox Dimension() => new() { MinValue = 1, MaxValue = PixelCanvas.Limit, Value = 64 };
@@ -137,7 +179,7 @@ internal sealed partial class PixelPainter : Window
 	{
 		_undo.Disabled = !_canvas.CanUndo;
 		_redo.Disabled = !_canvas.CanRedo;
-		Title = (_canvas.Dirty ? "* " : "") + "Pixel painter" +
+		Title = (_canvas.Dirty ? "* " : "") + (_clothing ? "Clothing maker" : "Pixel painter") +
 			(_path.Length == 0 ? "" : " — " + System.IO.Path.GetFileName(_path));
 		_status.Text = $"{_canvas.Picture.GetWidth()} × {_canvas.Picture.GetHeight()} px   ·   Right-click to erase";
 	}
