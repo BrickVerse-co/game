@@ -88,6 +88,10 @@ def main():
         available.bind(("127.0.0.1", 0))
         port = str(available.getsockname()[1])
     log_dir = Path(tempfile.mkdtemp(prefix="brickverse-join-smoke-"))
+    assignment_file = log_dir / "server-assignment.env"
+    user_data_dir = log_dir / "xdg-data"
+    user_data_dir.mkdir()
+    env["XDG_DATA_HOME"] = str(user_data_dir)
     processes = []
     proxy = LossProxy(port, options.loss_window, options.max_datagram) if options.loss_window > 0 or options.max_datagram > 0 else None
     world = Path(options.world).resolve() if options.world else None
@@ -124,7 +128,16 @@ def main():
                 "joinsmoke",
             ]
             if options.production_api:
-                args.extend(["--token", "test-host-token" if role == "server" else "test-join-token"])
+                if role == "server":
+                    args.extend(
+                        [
+                            "--warm-pool",
+                            "--assignment-file",
+                            str(assignment_file),
+                        ]
+                    )
+                else:
+                    args.extend(["--token", "test-join-token"])
             elif role == "server" and world:
                 args.extend(["--world", str(world)])
             process = subprocess.Popen(
@@ -132,11 +145,27 @@ def main():
             )
             processes.append((process, log))
             if role == "server":
+                server_log_path = log_dir / "server.log"
                 deadline = time.monotonic() + 30
-                while (
-                    "BrickVerse Server Started"
-                    not in (log_dir / "server.log").read_text()
-                ):
+                if options.production_api:
+                    ready_file = Path(str(assignment_file) + ".ready")
+                    while not ready_file.exists():
+                        if process.poll() is not None or time.monotonic() >= deadline:
+                            raise RuntimeError("Warm server did not request an assignment.")
+                        time.sleep(0.1)
+
+                    assignment_file.write_text(
+                        f"TOKEN=test-host-token\nPORT={port}\n"
+                    )
+                    while (
+                        "Server authenticating..." not in server_log_path.read_text()
+                    ):
+                        if process.poll() is not None or time.monotonic() >= deadline:
+                            raise RuntimeError("Warm server did not apply its host token.")
+                        time.sleep(0.1)
+                    api.mark_host_auth_ready()
+
+                while "BrickVerse Server Started" not in server_log_path.read_text():
                     if process.poll() is not None or time.monotonic() >= deadline:
                         raise RuntimeError("Local server did not start.")
                     time.sleep(0.1)
@@ -150,11 +179,49 @@ def main():
                 )
             if "Dispatch Client run" in client_log:
                 if api:
-                    required = {"/api/v3/world/server/awaken", "/api/v3/world/server/tree",
-                                "/api/v3/world/server/user", "/api/v3/world/client/server/authorize-connection",
-                                "/api/v3/world/client/server/status"}
-                    if not required.issubset(api.requests):
-                        raise RuntimeError(f"Production launch skipped API stages: {required - set(api.requests)}")
+                    requested_paths = {
+                        request.split(" ", 1)[1] for request in api.requests
+                    }
+                    required = {
+                        "/api/v3/world/server/awaken",
+                        "/api/v3/world/server/tree",
+                        "/api/v3/world/server/user",
+                        "/api/v3/world/client/server/authorize-connection",
+                        "/api/v3/world/client/server/status",
+                    }
+                    if not required.issubset(requested_paths):
+                        raise RuntimeError(
+                            "Production launch skipped API stages: "
+                            f"{required - requested_paths}"
+                        )
+                    if api.unhandled_requests:
+                        raise RuntimeError(
+                            "Production fixture did not handle: "
+                            f"{sorted(set(api.unhandled_requests))}"
+                        )
+                    invalid_asset_auth = [
+                        rejection
+                        for rejection in api.asset_auth_rejections
+                        if rejection[2]
+                        or "/world/client/asset/" in rejection[0]
+                    ]
+                    if invalid_asset_auth:
+                        raise RuntimeError(
+                            "Production asset requests used invalid authorization: "
+                            f"{invalid_asset_auth}"
+                        )
+                    asset_routes = {route for route, _, _ in api.asset_requests}
+                    asset_types = {asset_type for _, _, asset_type in api.asset_requests}
+                    if not {"/api/v3/world/server", "/api/v3/world/client"}.issubset(
+                        asset_routes
+                    ):
+                        raise RuntimeError(
+                            "Production replay did not exercise both server and client assets."
+                        )
+                    if not {"mesh", "texture"}.issubset(asset_types):
+                        raise RuntimeError(
+                            "Production replay did not load typed mesh and texture assets."
+                        )
                 if proxy and options.loss_window > 0:
                     server_log = (log_dir / "server.log").read_text()
                     if proxy.drop_started is None or "[JoinReplication] Retrying" not in server_log:
@@ -162,6 +229,12 @@ def main():
                 print(
                     "PASS: client authenticated, replicated the world, and completed player setup."
                 )
+                if api:
+                    print(
+                        "Production API fixture: "
+                        f"{len(api.requests)} calls, "
+                        f"{len(api.asset_requests)} typed asset responses."
+                    )
                 print(f"Logs: {log_dir}")
                 return
             if any(process.poll() is not None for process, _ in processes):

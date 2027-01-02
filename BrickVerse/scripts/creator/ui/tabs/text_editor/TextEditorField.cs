@@ -313,72 +313,28 @@ public sealed partial class TextEditorField : CodeEdit
 		var selectedOption = GetCodeCompletionOption(index);
 		string insertText = (string)selectedOption["insert_text"];
 
-		// Referenced from https://github.com/godotengine/godot/blob/c742d107e29b2c858ef8930760479deb413c68bc/scene/gui/code_edit.cpp#L2367C16-L2367C39
-		string completionBase = GetCompletionPrefix();
-
 		int line = GetCaretLine();
 		int column = GetCaretColumn();
+		string text = GetLine(line);
+		int start = column - GetCompletionPrefix().Length;
+		int end = column;
+		while (end < text.Length && (char.IsLetterOrDigit(text[end]) || text[end] == '_'))
+			end++;
 
-		BeginComplexOperation();
+		if (insertText.EndsWith("()") && text[end..].StartsWith("("))
+			insertText = insertText[..^2];
+		else if (insertText.EndsWith(")") && text[end..].StartsWith(")"))
+			end++;
 
-		if (replace)
-		{
-			string lineText = GetLine(line);
-			int caretCol = column;
-			int caretRemoveLine = line;
-			bool mergeText = true;
-
-			if (IsInString(line, column) != -1)
-			{
-				Vector2I stringEnd = (Vector2I)GetDelimiterEndPosition(line, column);
-				if (stringEnd.X != -1)
-				{
-					mergeText = false;
-					caretRemoveLine = stringEnd.Y;
-					caretCol = stringEnd.X;
-				}
-			}
-
-			if (mergeText)
-			{
-				while (caretCol < lineText.Length && !IsSymbol(lineText[caretCol]))
-				{
-					caretCol++;
-				}
-			}
-
-			RemoveText(line, column - completionBase.Length, caretRemoveLine, caretCol);
-			InsertTextAtCaret(insertText);
-		}
-		else
-		{
-			string lineText = GetLine(line);
-			int caretCol = column;
-			int matchingChars = completionBase.Length;
-
-			while (matchingChars < insertText.Length)
-			{
-				if (caretCol >= lineText.Length || lineText[caretCol] != insertText[matchingChars])
-					break;
-
-				caretCol++;
-				matchingChars++;
-			}
-
-			RemoveText(line, column - completionBase.Length, line, column);
-			InsertTextAtCaret(insertText[..completionBase.Length]);
-			SetCaretColumn(caretCol);
-			InsertTextAtCaret(insertText[matchingChars..]);
-		}
-
-		// Handle parentheses
-		if (insertText.EndsWith("()"))
-		{
-			SetCaretColumn(GetCaretColumn() - 1);
-		}
-
-		EndComplexOperation();
 		CancelCodeCompletion();
+		SetInlineSuggestion(string.Empty);
+		BeginComplexOperation();
+		RemoveText(line, start, line, end);
+		SetCaretColumn(start);
+		InsertTextAtCaret(insertText);
+		if (insertText.EndsWith("()"))
+			SetCaretColumn(GetCaretColumn() - 1);
+		EndComplexOperation();
 	}
 
 	private string GetCompletionPrefix()

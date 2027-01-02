@@ -103,6 +103,8 @@ public partial class Search : Panel
 
 	public override void _Input(InputEvent @event)
 	{
+		if (EmbeddedPlaytest.InputCaptured)
+			return;
 		if (@event.IsActionPressed("search") | (Visible && @event.IsActionPressed("toggle_menu")))
 		{
 			Visible = !Visible;
@@ -400,7 +402,7 @@ public partial class Search : Panel
 				}
 				else if (result is InstanceSearchResult instanceResult)
 				{
-					Explorer.CurrentRoot?.CreatorContext.Selections.DeselectAll();
+					Explorer.CurrentRoot?.CreatorContext?.Selections.DeselectAll();
 					Explorer.Select(instanceResult.ResultInstance);
 				}
 				Visible = false;

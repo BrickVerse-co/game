@@ -124,7 +124,12 @@ public partial class PropertiesView : Control
 		var old = target.GetAttribute(name);
 		if (Equals(old, value))
 			return;
-		var history = target.Root.CreatorContext.History;
+		var history = target.Root.CreatorContext?.History;
+		if (history == null)
+		{
+			target.SetAttribute(name, value);
+			return;
+		}
 		history.NewAction($"Change attribute {name}");
 		history.AddDoCallback(new(_ => target.SetAttribute(name, value)));
 		history.AddUndoCallback(new(_ => target.SetAttribute(name, old)));

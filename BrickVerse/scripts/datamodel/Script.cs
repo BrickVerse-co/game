@@ -19,6 +19,9 @@ public partial class Script : Instance
 {
 	public bool Ran = false;
 
+	/// <summary>Marks a one-off console/executor script, so its source is echoed to the output.</summary>
+	internal bool IsConsoleCommand;
+
 	internal Scripting.Luau.LuaState? LuauState;
 	internal Scripting.Luau.LuaState? LuauMainThread;
 

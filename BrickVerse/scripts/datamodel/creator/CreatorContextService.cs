@@ -26,19 +26,26 @@ public sealed partial class CreatorContextService : Instance
 		{
 			if (!Globals.Singleton.GetWindow().HasFocus())
 				return false;
-			if (Root.Container == null || Root.Container.Playtesting || !Root.Container.IsVisibleInTree())
-				return false;
-			if (Tabs.Singleton?.CurrentWorldContainer != Root.Container)
+			Control? viewport = Root.LiveViewport;
+			if (viewport == null)
+			{
+				if (Root.Container == null || Root.Container.Playtesting)
+					return false;
+				if (Tabs.Singleton?.CurrentWorldContainer != Root.Container)
+					return false;
+				viewport = Root.Container;
+			}
+			if (!viewport.IsVisibleInTree())
 				return false;
 			Control? rootFocusOwner = GDNode.GetWindow().GuiGetFocusOwner();
 			Control? focusOwner = GDNode.GetViewport().GuiGetFocusOwner();
-			if (rootFocusOwner == Root.Container || focusOwner is InputFallbackBase)
+			if (rootFocusOwner == viewport || focusOwner is InputFallbackBase)
 				return true;
 
 			// Mouse presses reach WorldContainer before focus ownership settles for
 			// the frame. Treat the pointer being inside the active viewport as focus
 			// so the first click can select an object and restore keyboard focus.
-			return Root.Container.GetGlobalRect().HasPoint(Root.Container.GetGlobalMousePosition());
+			return viewport.GetGlobalRect().HasPoint(viewport.GetGlobalMousePosition());
 		}
 	}
 
@@ -49,7 +56,7 @@ public sealed partial class CreatorContextService : Instance
 
 	public override void Init()
 	{
-		if (Root.Container == null)
+		if (Root.Container == null && Root.LiveViewport == null)
 			return;
 		NameOverride = "CreatorContext";
 
@@ -79,6 +86,13 @@ public sealed partial class CreatorContextService : Instance
 		// Keep the spatial editor controller in the same processing/render branch
 		// as the world. Service proxy nodes may disable their own processing.
 		Root.GDNode.AddChild(Gizmos, false, Node.InternalMode.Front);
+
+		// A playtest Server view only needs selection, history and transform tools.
+		if (Root.LiveViewport != null)
+		{
+			base.Init();
+			return;
+		}
 
 		SplineEditor = new() { Name = "PCGSplineEditor" };
 		SplineEditor.Attach(Root);

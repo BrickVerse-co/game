@@ -48,6 +48,7 @@ public sealed partial class BootSplash : Control
 	private Vector2 _outerRingOrigin;
 	private Vector2 _innerRingOrigin;
 	private double _ambientElapsed;
+	private static bool _played;
 	private bool _finished;
 	private ulong _startedAt;
 
@@ -58,6 +59,12 @@ public sealed partial class BootSplash : Control
 		_startedAt = Time.GetTicksMsec();
 		_copyright.Text = $"© {DateTime.UtcNow.Year} Meta Games, LLC. All rights reserved.";
 
+		if (_played)
+		{
+			QueueFree();
+			return;
+		}
+		_played = true;
 		if (ShouldBypassSplash())
 		{
 			Callable.From(FinishImmediately).CallDeferred();

@@ -300,10 +300,15 @@ public partial class CreatorSession : Node, IDisposable
 		string definitionPath = luauPath.PathJoin("def.d.luau");
 		string definitions = File.Exists(definitionPath) ? File.ReadAllText(definitionPath) : "";
 		bool definitionsAreComplete =
-			definitions.Contains("declare game: World", StringComparison.Ordinal)
-			&& definitions.Contains("declare script: Script", StringComparison.Ordinal)
-			&& definitions.Contains("declare function print(", StringComparison.Ordinal)
-			&& LuaDefinitionGenerator.ContainsAllEnums(definitions);
+	File.Exists(definitionPath)
+	&& definitions.Split('\n')
+		.Any(static line => line.Trim() == "declare world: World")
+	&& definitions.Split('\n')
+		.Any(static line => line.Trim() == "declare game: World")
+	&& definitions.Split('\n')
+		.Any(static line => line.Trim() == "declare script: Script")
+	&& definitions.Contains("declare function print(", StringComparison.Ordinal)
+	&& LuaDefinitionGenerator.ContainsAllEnums(definitions);
 
 		if (
 			versionData != expectedDefinitionVersion

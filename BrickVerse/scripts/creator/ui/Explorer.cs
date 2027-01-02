@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using BrickVerse.Attributes;
@@ -91,7 +92,7 @@ public sealed partial class Explorer : TabContainer
 	private void InsertImmediately(Instance instance)
 	{
 		// If excluded from explorer, return
-		if (instance.GetType().IsDefined(typeof(ExplorerExcludeAttribute)))
+		if (IsExcluded(instance))
 		{
 			return;
 		}
@@ -180,6 +181,77 @@ public sealed partial class Explorer : TabContainer
 		}
 	}
 
+	/// <summary>Mirrors a running playtest world into the Explorer and Properties docks.</summary>
+	internal void ShowLive(World world)
+	{
+		if (!_gameToTab.ContainsKey(world))
+		{
+			world.IsLiveInspected = true;
+			Properties.Singleton.Insert(world);
+			InsertImmediately(world);
+			foreach (Instance instance in world.GetDescendants())
+				InsertImmediately(instance);
+		}
+
+		SwitchTo(world);
+		Properties.Singleton.SwitchTo(world);
+	}
+
+	internal void HideLive(World world)
+	{
+		if (!world.IsLiveInspected)
+			return;
+		world.IsLiveInspected = false;
+
+		if (_gameToTab.Remove(world, out ExplorerTab? tab))
+		{
+			foreach ((Instance instance, TreeItem item) in tab.Tree.InstanceToItem)
+			{
+				_instanceToItem.Remove(instance);
+				_itemToInstance.Remove(item);
+			}
+			RemoveChild(tab);
+			tab.QueueFree();
+		}
+		foreach (Instance parent in _pendingChildren.Keys.ToList())
+			if (parent == world || parent.Root == world)
+				_pendingChildren.Remove(parent);
+		Properties.Remove(world);
+	}
+
+	/// <summary>Returns both docks to the edited world after a live view.</summary>
+	internal void ShowEditor()
+	{
+		World? world = World.Current;
+		if (world == null || !_gameToTab.ContainsKey(world))
+			return;
+		SwitchTo(world);
+		Properties.Singleton.SwitchTo(world);
+	}
+
+	private static void ShowLiveSelection()
+	{
+		if (GetCurrentTree() is not { } tree || !tree.Root.IsLiveInspected)
+			return;
+
+		List<Instance> selected =
+		[
+			.. tree.InstanceToItem.Where(pair =>
+					!pair.Key.IsDeleted
+					&& GodotObject.IsInstanceValid(pair.Value)
+					&& pair.Value.IsSelected(0)
+				)
+				.Select(pair => pair.Key),
+		];
+
+		if (selected.Count == 1)
+			Properties.Show(selected[0]);
+		else if (selected.Count > 1)
+			Properties.ShowMultiple(selected);
+		else
+			Properties.ClearRoot(tree.Root);
+	}
+
 	public void BeginBulkUpdate(World root)
 	{
 		_bulkLoadingRoots.Add(root);
@@ -234,12 +306,17 @@ public sealed partial class Explorer : TabContainer
 				item.SetIcon(0, CreatorIconRegistry.Resolve(instance));
 	}
 
+	// Players are hidden while editing, but are part of a running game.
+	private static bool IsExcluded(Instance instance) =>
+		instance.GetType().IsDefined(typeof(ExplorerExcludeAttribute))
+		&& !(instance is Player && instance.Root?.IsLiveInspected == true);
+
 	private static bool HasExcludedAncestor(Instance instance)
 	{
 		Instance? current = instance.Parent;
 		while (current != null)
 		{
-			if (current.GetType().IsDefined(typeof(ExplorerExcludeAttribute)))
+			if (IsExcluded(current))
 			{
 				return true;
 			}
@@ -546,6 +623,12 @@ public sealed partial class Explorer : TabContainer
 		if (_isUpdatingSelection)
 			return;
 
+		if (CurrentRoot is { IsLiveInspected: true, LiveViewport: null })
+		{
+			Callable.From(ShowLiveSelection).CallDeferred();
+			return;
+		}
+
 		Instance instance = _itemToInstance[item];
 
 		if (selected && !Input.IsKeyPressed(Key.Ctrl) && !Input.IsKeyPressed(Key.Shift))
@@ -583,7 +666,10 @@ public sealed partial class Explorer : TabContainer
 		string newName = targetItem.GetText(0);
 		try
 		{
-			currentTree.Root.CreatorContext.History.RenameInstance(instance, newName);
+			if (currentTree.Root is { IsLiveInspected: true, LiveViewport: null })
+				instance.Name = newName;
+			else
+				currentTree.Root.CreatorContext.History.RenameInstance(instance, newName);
 		}
 		catch (System.Exception ex)
 		{

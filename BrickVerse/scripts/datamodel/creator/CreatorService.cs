@@ -857,12 +857,12 @@ public sealed partial class CreatorService : Node, IScriptObject
 
 	public static void Redo()
 	{
-		CurrentGame?.CreatorContext.History.Redo();
+		World.EditTarget?.CreatorContext.History.Redo();
 	}
 
 	public static void Undo()
 	{
-		CurrentGame?.CreatorContext.History.Undo();
+		World.EditTarget?.CreatorContext.History.Undo();
 	}
 
 	public static void OpenScript(Script script)

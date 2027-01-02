@@ -359,7 +359,12 @@ public sealed partial class Properties : TabContainer
 				SetInput(property.GetValue(first));
 				World root = first.Root;
 
-				CreatorHistory history = first.Root.CreatorContext.History;
+				// Playtest worlds have no undo history, so edits apply directly.
+				CreatorHistory? history = first.Root.CreatorContext?.History;
+
+				// The instance picker selects from the edited world, which a playtest world can't use.
+				if (history == null && input is InstanceProperty)
+					c.ProcessMode = ProcessModeEnum.Disabled;
 
 				if (input is ColorProperty clr)
 				{
@@ -403,6 +408,18 @@ public sealed partial class Properties : TabContainer
 
 				void valueChanged(object? val)
 				{
+					if (history == null)
+					{
+						foreach (NetworkedObject item in networkedObjects)
+						{
+							if (!item.IsDeleted)
+								property.SetValue(item, val);
+						}
+						previewOldValues.Clear();
+						SetInput(val);
+						return;
+					}
+
 					Dictionary<NetworkedObject, object?> oldValues;
 
 					if (input is ColorProperty && previewOldValues.Count > 0)

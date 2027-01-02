@@ -101,7 +101,7 @@ public partial class UIGameMenu : Control
 		IsShowingChanged?.Invoke(false);
 	}
 
-	private static StyleBoxFlat Surface(string color, int radius, int inset = 0, string? border = null)
+	internal static StyleBoxFlat Surface(string color, int radius, int inset = 0, string? border = null)
 	{
 		var style = new StyleBoxFlat { BgColor = new Color(color) };
 		style.SetCornerRadiusAll(radius);
@@ -114,7 +114,7 @@ public partial class UIGameMenu : Control
 		return style;
 	}
 
-	private static Label Copy(string text, int size = 14, string color = "F2F2F2", Font? font = null)
+	internal static Label Copy(string text, int size = 14, string color = "F2F2F2", Font? font = null)
 	{
 		var label = new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore };
 		label.AddThemeFontSizeOverride("font_size", size);
@@ -149,7 +149,7 @@ public partial class UIGameMenu : Control
 		button.AddThemeColorOverride("font_focus_color", new Color(foreground));
 		var focus = Surface("00000000", 5, 0, "B0B0B0");
 		focus.SetExpandMarginAll(2);
-		if (primary && flat) focus.BorderColor = Colors.Transparent;
+		if (primary) focus.BorderColor = Colors.Transparent;
 		button.AddThemeStyleboxOverride("focus", focus);
 		if (!_touch && shortcut.Length > 0)
 		{
@@ -276,22 +276,34 @@ public partial class UIGameMenu : Control
 		FocusFirst();
 	}
 
-		public void SwitchView(GameMenuViewEnum page)
+	public void SwitchView(GameMenuViewEnum page)
 	{
 		_page = page;
 		_reset = false;
 		Begin(page == GameMenuViewEnum.Report ? "Safety and reporting" : page.ToString(),
 			page == GameMenuViewEnum.Settings ? "Changes apply immediately" : _title);
-		var body = new HBoxContainer { Vertical = Size.X < 550 };
+		var body = new BoxContainer { Vertical = Size.X < 550 };
 		body.AddThemeConstantOverride("separation", 20);
-		_stack.AddChild(body);
+		var contentScroll = new ScrollContainer
+		{
+			HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+			CustomMinimumSize = new(0, Math.Max(80, _card.CustomMinimumSize.Y - 152)),
+		};
+		_stack.AddChild(contentScroll);
+		body.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		contentScroll.AddChild(body);
 		var rail = new BoxContainer { Vertical = Size.X >= 550, CustomMinimumSize = new(Size.X < 550 ? 0 : 166, 0) };
 		body.AddChild(rail);
-		foreach (var section in Enum.GetValues<GameMenuViewEnum>())
+		rail.AddThemeConstantOverride("separation", 6);
+		if (Size.X >= 550)
+			body.AddChild(new ColorRect { Color = new Color("424242"), CustomMinimumSize = new(1, 0) });
+		foreach (var section in new[] { GameMenuViewEnum.Overview, GameMenuViewEnum.Players, GameMenuViewEnum.Settings, GameMenuViewEnum.Report })
 		{
 			var button = ActionRow(rail, section == GameMenuViewEnum.Report ? "Safety" : section.ToString(),
 				() => SwitchView(section), flat: true);
+			button.CustomMinimumSize = new(0, 42);
 			if (Size.X < 550) button.ClipText = true;
+			if (section != page) button.AddThemeColorOverride("font_color", new Color("AAAAAA"));
 			if (section == page) button.AddThemeStyleboxOverride("normal", Surface("303030", 6, 10));
 		}
 		var content = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -324,18 +336,23 @@ public partial class UIGameMenu : Control
 			if (capture.CurrentClipPath != null)
 				ActionRow(content, "Clip Studio", () => Capture.ClipStudioWindow.Open(this, "engine", capture.LastClipGameId, capture.CurrentClipPath));
 		}
-		var done = ActionRow(_stack, "Done", HideMenu, primary: true);
+		var footer = new HBoxContainer();
+		_stack.AddChild(footer);
+		if (page == GameMenuViewEnum.Settings)
+			ActionRow(footer, "All settings", AdvancedSettings, flat: true);
+		footer.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+		var done = ActionRow(footer, "Done", HideMenu, primary: true);
 		done.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
 		done.CustomMinimumSize = new(148, 40);
 		ViewChanged?.Invoke(page);
-		FocusFirst();
+		if (!_touch) done.GrabFocus();
 	}
 
 	private void Players(VBoxContainer content)
 	{
 		foreach (var player in CoreUI.Root.Players.GetPlayers())
 		{
-			var row = new HBoxContainer { Vertical = Size.X < 520 };
+			var row = new BoxContainer { Vertical = Size.X < 520 };
 			content.AddChild(row);
 			var name = Copy(player.Name, 14, font: _medium);
 			name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -359,7 +376,7 @@ public partial class UIGameMenu : Control
 		var settings = ClientSettingsService.Instance;
 		void Row(string title, Control control)
 		{
-			var row = new HBoxContainer { CustomMinimumSize = new(0, 48) };
+			var row = new HBoxContainer { CustomMinimumSize = new(0, 49) };
 			content.AddChild(row);
 			var label = Copy(title, 14, font: _medium);
 			label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -373,6 +390,14 @@ public partial class UIGameMenu : Control
 		{
 			var select = new OptionButton { CustomMinimumSize = new(Size.X < 600 ? 110 : 208, 38) };
 			select.AddThemeFontOverride("font", _regular);
+			select.Alignment = HorizontalAlignment.Left;
+			select.AddThemeColorOverride("font_color", new Color("AAAAAA"));
+			select.AddThemeStyleboxOverride("pressed", Surface("303030", 6, 8, "555555"));
+			var popup = select.GetPopup();
+			popup.AddThemeStyleboxOverride("panel", Surface("181818", 6, 6, "424242"));
+			popup.AddThemeStyleboxOverride("hover", Surface("303030", 4, 6));
+			popup.AddThemeFontOverride("font", _regular);
+			popup.AddThemeFontSizeOverride("font_size", 13);
 			select.AddThemeFontSizeOverride("font_size", 13);
 			select.AddThemeStyleboxOverride("normal", Surface("171717", 6, 8, "424242"));
 			select.AddThemeStyleboxOverride("hover", Surface("282828", 6, 8, "555555"));
@@ -394,6 +419,17 @@ public partial class UIGameMenu : Control
 		var volume = new HBoxContainer();
 		var slider = new HSlider { MaxValue = 100, Step = 1, CustomMinimumSize = new(Size.X < 600 ? 72 : 154, 0),
 			Value = settings.Get<float>(ClientSettingKeys.General.MasterVolume) };
+		slider.AddThemeStyleboxOverride("slider", Surface("424242", 3, 2));
+		slider.AddThemeStyleboxOverride("grabber_area", Surface("F2F2F2", 3, 2));
+		slider.AddThemeStyleboxOverride("grabber_area_highlight", Surface("F2F2F2", 3, 2));
+		var image = Image.CreateEmpty(16, 16, false, Image.Format.Rgba8);
+		for (int y = 0; y < 16; y++)
+			for (int x = 0; x < 16; x++)
+				if (new Vector2(x - 7.5f, y - 7.5f).Length() <= 8) image.SetPixel(x, y, new Color("F2F2F2"));
+		var knob = ImageTexture.CreateFromImage(image);
+		slider.AddThemeIconOverride("grabber", knob);
+		slider.AddThemeIconOverride("grabber_highlight", knob);
+		volume.AddThemeConstantOverride("separation", 14);
 		var percent = Copy(slider.Value + "%", 12, "AAAAAA");
 		volume.AddChild(slider);
 		volume.AddChild(percent);
@@ -403,24 +439,25 @@ public partial class UIGameMenu : Control
 			percent.Text = value + "%";
 			settings.Set(ClientSettingKeys.General.MasterVolume, (float)value);
 		};
-		var voice = CoreUI.Root.VoiceChat;
-		var microphone = new CheckButton { ButtonPressed = voice.MicrophoneEnabled,
-			Disabled = CoreUI.Root.Players.LocalPlayer?.CanVoiceChat != true };
-		microphone.Toggled += voice.SetMicrophoneEnabled;
+		var voice = CoreUI?.Root?.VoiceChat;
+		var microphone = new MenuSwitch { ButtonPressed = voice?.MicrophoneEnabled == true,
+			Disabled = CoreUI?.Root?.Players.LocalPlayer?.CanVoiceChat != true };
+		if (voice != null) microphone.Toggled += voice.SetMicrophoneEnabled;
 		Row("Voice chat", microphone);
-		var motion = new CheckButton { ButtonPressed = settings.Get<bool>(ClientSettingKeys.General.ReducedMotion) };
+		var motion = new MenuSwitch { ButtonPressed = settings.Get<bool>(ClientSettingKeys.General.ReducedMotion) };
 		motion.Toggled += enabled => settings.Set(ClientSettingKeys.General.ReducedMotion, enabled);
 		Row("Reduced motion", motion);
-		ActionRow(content, "All settings", () =>
-		{
-			Begin("Settings", "Changes apply immediately");
-			_advanced = true;
-			var scene = GD.Load<PackedScene>("res://scenes/client/ui/menu/views/settings.tscn");
-			var view = scene.Instantiate<UIMenuSettings>();
-			view.Menu = this;
-			view.CustomMinimumSize = new(0, 350);
-			_stack.AddChild(view);
-			view.ShowView();
-		});
+	}
+
+	private void AdvancedSettings()
+	{
+		Begin("Settings", "Changes apply immediately");
+		_advanced = true;
+		var scene = GD.Load<PackedScene>("res://scenes/client/ui/menu/views/settings.tscn");
+		var view = scene.Instantiate<UIMenuSettings>();
+		view.Menu = this;
+		view.CustomMinimumSize = new(0, 350);
+		_stack.AddChild(view);
+		view.ShowView();
 	}
 }

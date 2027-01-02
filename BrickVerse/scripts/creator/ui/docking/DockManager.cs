@@ -88,7 +88,7 @@ public static class DockManager
 	}
 
 	public static bool IsPanelActive(string panelId) =>
-		_hosts.Values.Any(host => host.ActivePanel?.Id == panelId && host.IsVisibleInTree());
+		_hosts.Values.Any(host => host.ActivePanel?.Id == panelId && host.ActivePanel.Content.IsVisibleInTree());
 
 	public static bool IsPanelOpen(string panelId) =>
 		_floatingWindows.ContainsKey(panelId)
@@ -116,6 +116,7 @@ public static class DockManager
 			return false;
 		panel.Content.Hide();
 		_closedPanelIds.Add(panelId);
+		NotifyPanelStateChanged();
 		MergeEmptyRegions();
 		if (!suppressSave)
 			SaveLayout();
@@ -123,6 +124,8 @@ public static class DockManager
 	}
 
 	public static event System.Action<string>? PanelOpened;
+	public static event System.Action? PanelStateChanged;
+	internal static void NotifyPanelStateChanged() => PanelStateChanged?.Invoke();
 
 	public static bool OpenPanel(string panelId)
 	{
@@ -220,6 +223,11 @@ public static class DockManager
 			target.AddPanel(panel, suppressSave: true);
 		window.QueueFree();
 		SaveLayout();
+	}
+
+	internal static void CollapsePanel(string panelId)
+	{
+		_hosts.Values.FirstOrDefault(host => host.ContainsPanelId(panelId))?.CollapseFromRail();
 	}
 
 	public static bool ActivatePanel(string panelId)

@@ -29,6 +29,7 @@ public partial class AuthSplash : Panel
 
 	[Export]
 	private Label _status = null!;
+	private HBoxContainer _checking = null!;
 	private Panel _card = null!;
 	private BoxContainer _layout = null!;
 	private Control _left = null!;
@@ -73,13 +74,31 @@ public partial class AuthSplash : Panel
 		CreatorAPI.UserAuthenticated += OnUserAuthenticated;
 		CreatorAPI.AuthenticationFailed += OnAuthenticationFailed;
 		CreatorAPI.AuthenticationCleared += OnAuthenticationCleared;
-		if (Visible)
-			_ = StartQuickSignInAsync();
+		var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+		AddChild(center);
+		center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		_checking = new HBoxContainer { Visible = false };
+		center.AddChild(_checking);
+		_checking.AddThemeConstantOverride("separation", 14);
+		_checking.AddChild(new AuthSpinner { CustomMinimumSize = new(32, 32) });
+		_checking.AddChild(new Label { Text = "Checking your session…" });
+		UpdateAuthState();
 		CallDeferred(MethodName.UpdateResponsiveLayout);
+	}
+
+	private void UpdateAuthState()
+	{
+		Visible = !CreatorAPI.IsUserAuthenticated;
+		_checking.Visible = Visible && CreatorAPI.IsAuthenticationChecking;
+		_card.Visible = Visible && !_checking.Visible;
+		if (_card.Visible)
+			_ = StartQuickSignInAsync();
 	}
 
 	public override void _Process(double delta)
 	{
+		if (_checking.Visible && !CreatorAPI.IsAuthenticationChecking)
+			UpdateAuthState();
 		if (
 			!Visible
 			|| CreatorAPI.IsUserAuthenticated
@@ -261,9 +280,8 @@ public partial class AuthSplash : Panel
 
 	private void OnAuthenticationCleared()
 	{
-		CallDeferred(MethodName.Show);
 		_quickToken = string.Empty;
 		_pollElapsed = 0;
-		_ = StartQuickSignInAsync();
+		Callable.From(UpdateAuthState).CallDeferred();
 	}
 }

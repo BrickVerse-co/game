@@ -9,6 +9,11 @@ namespace BrickVerse.Creator.UI;
 /// <summary>Transport-independent Creator MCP protocol core shared by Forge CEF and external HTTP clients. Only call on the Godot main thread.</summary>
 internal sealed class ForgeMcpServer
 {
+	internal bool ReadOnly { get; init; }
+	internal static bool IsReadOnly(string? name) => name is
+		"get_creator_state" or "get_world_tree" or "list_instantiable_classes"
+		or "search_instances" or "inspect_instance" or "get_script_diff";
+
 	private World? _world;
 	private ForgeToolExecutor? _executor;
 	private bool _initialized;
@@ -58,6 +63,7 @@ internal sealed class ForgeMcpServer
 					return Error(id, -32600, "Invalid request.");
 				if (!_initialized)
 					return Error(id, -32002, "Initialize first.");
+				if (ReadOnly) return Error(id, -32602, "Shell access is disabled in read-only mode.");
 				if (_shellRequests.Count >= 1024 || !_shellRequests.Add(requestId.GetRawText()))
 					return Error(
 						id,
@@ -120,10 +126,19 @@ internal sealed class ForgeMcpServer
 					_initialized = true;
 					result = new
 					{
-						protocolVersion = "2025-06-18",
+						protocolVersion = request.TryGetProperty("params", out var init) &&
+							init.TryGetProperty("protocolVersion", out var requested) &&
+							requested.GetString() is "2025-03-26" or "2025-11-25"
+							? requested.GetString() : "2025-06-18",
 						capabilities = new { tools = new { listChanged = false } },
 						serverInfo = new { name = "brickverse-creator", version = "1.0.0" },
 					};
+					break;
+				case "resources/list":
+					result = new { resources = Array.Empty<object>() };
+					break;
+				case "prompts/list":
+					result = new { prompts = Array.Empty<object>() };
 					break;
 				case "ping":
 					result = new { };
@@ -134,18 +149,19 @@ internal sealed class ForgeMcpServer
 					result = new
 					{
 						tools = ForgeToolCatalog
-							.Definitions.Where(t => t.Function.Name != "run_luau")
+							.Definitions.Where(t => t.Function.Name != "run_luau" && (!ReadOnly || IsReadOnly(t.Function.Name)))
 							.Select(t =>
 								(object)
 									new
 									{
 										name = t.Function.Name,
 										description = t.Function.Description,
+										annotations = new { readOnlyHint = IsReadOnly(t.Function.Name) },
 										inputSchema = t.Function.Parameters,
 									}
 							)
 							.Concat(
-								OperatingSystem.IsWindows()
+								!ReadOnly && OperatingSystem.IsWindows()
 									? new[] { ForgeShellTool.Definition }
 									: Array.Empty<object>()
 							),
@@ -157,7 +173,7 @@ internal sealed class ForgeMcpServer
 					var args = request.GetProperty("params");
 					var name = args.GetProperty("name").GetString();
 					if (
-						name == "run_luau"
+						name == "run_luau" || (ReadOnly && !IsReadOnly(name))
 						|| !ForgeToolCatalog.Definitions.Any(t => t.Function.Name == name)
 					)
 						return Error(id, -32602, "Unknown or unavailable tool.");
@@ -166,17 +182,7 @@ internal sealed class ForgeMcpServer
 						return ToolResult(id, "Open a world in Creator first.", true);
 					if (!ReferenceEquals(world, _world))
 					{
-						if (
-							name
-							is not (
-								"get_creator_state"
-								or "get_world_tree"
-								or "list_instantiable_classes"
-								or "search_instances"
-								or "inspect_instance"
-								or "get_script_diff"
-							)
-						)
+						if (!IsReadOnly(name))
 							return ToolResult(
 								id,
 								"The active world changed. Inspect the current world before editing.",

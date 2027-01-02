@@ -28,6 +28,21 @@ public partial class FileBrowserTree : Tree
 		ItemActivated += OnItemActivated;
 		ItemEdited += OnItemEdited;
 		base._Ready();
+		AddThemeConstantOverride("v_separation", 7);
+		AddThemeConstantOverride("h_separation", 9);
+		AddThemeConstantOverride("item_margin", 18);
+		AddThemeFontSizeOverride("font_size", 13);
+		AddThemeColorOverride("guide_color", new Color(0.5f, 0.55f, 0.65f, 0.18f));
+		AddThemeConstantOverride("draw_guides", 1);
+		foreach (string state in new[] { "selected", "selected_focus", "hovered" })
+		{
+			var box = new StyleBoxFlat
+			{
+				BgColor = state == "hovered" ? new Color(0.5f, 0.55f, 0.65f, 0.12f) : new Color(0.18f, 0.5f, 0.95f, 0.28f),
+			};
+			box.SetCornerRadiusAll(5);
+			AddThemeStyleboxOverride(state, box);
+		}
 	}
 
 	public void Search(string query)

@@ -13,6 +13,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using BrickVerse.Attributes;
 using BrickVerse.Creator.LSP;
+using BrickVerse.Creator.Managers;
 using BrickVerse.Creator.LSP.Schemas;
 using BrickVerse.Creator.Settings;
 using BrickVerse.Creator.Utils;
@@ -129,6 +130,8 @@ public partial class TextEditorRoot : Node
 
 	[Export]
 	private Label _statusBar = null!;
+	private Label _languageStatus = null!;
+	private Label _originStatus = null!;
 
 	public static Color ColorDanger { get; private set; } =
 		Color.FromString("D77C79", Colors.White);
@@ -142,6 +145,7 @@ public partial class TextEditorRoot : Node
 	public static Color ColorGrey { get; private set; } = Color.FromString("A7A8A7", Colors.White);
 	public static Color ColorWhite { get; private set; } = Colors.White;
 
+	private int _completionRevision;
 	private string _oldText = "";
 	private CodeHighlighter _highlighter = null!;
 	private EditorPalette _palette;
@@ -203,7 +207,7 @@ public partial class TextEditorRoot : Node
 		_autoSaveTimer.OneShot = true;
 		_autoSaveTimer.WaitTime = 0.75;
 		_autoSaveTimer.Timeout += AutoSaveNow;
-		_autoCompleteTimer.Timeout += OnCompletionRequest;
+		_autoCompleteTimer.Timeout += () => OnCompletionRequest();
 		AddChild(_hoverTimer = new());
 		_hoverTimer.OneShot = true;
 		_hoverTimer.WaitTime = 0.45;
@@ -228,6 +232,17 @@ public partial class TextEditorRoot : Node
 			}
 		);
 
+		if (Container.CodeCompletion == FileTypeEnum.Plaintext)
+		{
+			Container.CodeCompletion = System.IO.Path.GetExtension(Container.TargetFilePathAbsolute).ToLowerInvariant() switch
+			{
+				".js" or ".mjs" or ".cjs" or ".jsx" => FileTypeEnum.JavaScript,
+				".ts" or ".tsx" or ".mts" or ".cts" => FileTypeEnum.TypeScript,
+				".cs" => FileTypeEnum.CSharp,
+				".cpp" or ".hpp" or ".cc" => FileTypeEnum.Cpp,
+				_ => FileTypeEnum.Plaintext,
+			};
+		}
 		if (Container.CodeCompletion == FileTypeEnum.Lua)
 		{
 			_completion = Container.TargetSession.LuaCompletion;
@@ -235,20 +250,26 @@ public partial class TextEditorRoot : Node
 
 			CodeEditor.CodeCompletionPrefixes = [".", ":", "\n", ",", " ", "("];
 			CodeEditor.CodeCompletionEnabled = true;
-			CodeEditor.CodeCompletionRequested += OnCompletionRequest;
+			CodeEditor.CodeCompletionRequested += () => OnCompletionRequest();
 			WarmStyLuaInstallation();
 		}
 		else if (IsManagedScriptLanguage(Container.CodeCompletion))
 		{
 			CodeEditor.CodeCompletionPrefixes = [".", "(", " "];
 			CodeEditor.CodeCompletionEnabled = true;
-			CodeEditor.CodeCompletionRequested += OnCompletionRequest;
+			CodeEditor.CodeCompletionRequested += () => OnCompletionRequest();
 		}
 
 		CodeEditor.Text = File.ReadAllText(Container.TargetFilePathAbsolute);
 		CodeEditor.ClearUndoHistory();
 		CodeEditor.TextChanged += OnCodeEditTextChanged;
+		CodeEditor.CaretChanged += () =>
+		{
+			_completionRevision++;
+			CodeEditor.SetInlineSuggestion("");
+		};
 		_oldText = CodeEditor.Text;
+		BuildStatusBar();
 		if (Container.CodeCompletion == FileTypeEnum.Visual)
 		{
 			InitializeVisualEditor();
@@ -537,6 +558,7 @@ public partial class TextEditorRoot : Node
 			if (hints > 0)
 				summary.Add($"{hints} hint{(hints == 1 ? string.Empty : "s")}");
 			_diagLabel.Text = string.Join("  •  ", summary);
+			_diagLabel.AddThemeColorOverride("font_color", Color.FromHtml("#FFBF72"));
 			_diagLabel.TooltipText = string.Join(
 				"\n",
 				diagnostics
@@ -581,6 +603,7 @@ public partial class TextEditorRoot : Node
 		CodeEditor.CenterViewportToCaret();
 
 		_diagLabel.Text = string.Join("\n", diagnostics.Select(static item => item.Message));
+		_diagLabel.AddThemeColorOverride("font_color", Color.FromHtml("#FF8B8B"));
 
 		_diagLabel.TooltipText = _diagLabel.Text;
 		_diagLabel.Visible = true;
@@ -611,12 +634,19 @@ public partial class TextEditorRoot : Node
 		CodeEditor.AddThemeColorOverride("completion_scroll_color", Color.FromHtml("#30363D"));
 		CodeEditor.AddThemeColorOverride("brace_mismatch_color", Color.FromHtml("#FF7B72"));
 		CodeEditor.AddThemeColorOverride("code_folding_color", Color.FromHtml("#8B949E"));
-		CodeEditor.AddThemeConstantOverride("completion_lines", 10);
-		CodeEditor.AddThemeConstantOverride("completion_max_width", 50);
+		CodeEditor.AddThemeConstantOverride("completion_lines", 12);
+		CodeEditor.AddThemeConstantOverride("completion_max_width", 68);
 	}
 
 	private async void OnCodeEditGUIInput(InputEvent @event)
 	{
+		if (@event is InputEventKey { Pressed: true, Echo: false, CtrlPressed: true, ShiftPressed: true, Keycode: Key.Space }
+			&& Container.CodeCompletion == FileTypeEnum.Lua)
+		{
+			CodeEditor.AcceptEvent();
+			await SuggestWithForgeAsync();
+			return;
+		}
 		if (@event is InputEventMouseMotion motion)
 		{
 			_hoverPosition = motion.Position;
@@ -682,7 +712,7 @@ public partial class TextEditorRoot : Node
 		)
 		{
 			CodeEditor.AcceptEvent();
-			OnCompletionRequest();
+			OnCompletionRequest(true);
 		}
 		else if (
 			@event is InputEventKey
@@ -1601,24 +1631,52 @@ public partial class TextEditorRoot : Node
 		SavedChanged?.Invoke(false);
 		if (CreatorSettingsService.Instance.Get<bool>(CreatorSettingKeys.CodeEditor.AutoSave))
 			_autoSaveTimer.Start();
+		_completionRevision++;
+		if (_oldText == curText)
+			return;
+		_oldText = curText;
+		_autoCompleteTimer.Stop();
+		if (CodeEditor.CodeCompletionEnabled && IsCompletionTrigger())
+			_autoCompleteTimer.Start(0.12);
+		else
+			CodeEditor.CancelCodeCompletion();
+
 		if (_completion != null)
 		{
-			await _completion.UpdateScriptChangeAsync(Container.TargetFilePathAbsolute, curText);
-			if (_oldText != curText)
+			try
 			{
-				_oldText = curText;
-
-				if (IsCompletionTrigger())
-				{
-					OnCompletionRequest();
-				}
+				await _completion.UpdateScriptChangeAsync(Container.TargetFilePathAbsolute, curText);
+			}
+			catch (Exception error)
+			{
+				GD.PushWarning(error.Message);
 			}
 		}
-		else if (IsManagedScriptLanguage(Container.CodeCompletion) && _oldText != curText)
+	}
+
+	private async Task SuggestWithForgeAsync()
+	{
+		_autoCompleteTimer.Stop();
+		CodeEditor.CancelCodeCompletion();
+		CodeEditor.SetInlineSuggestion("");
+		int revision = ++_completionRevision;
+		int line = CodeEditor.GetCaretLine();
+		int column = CodeEditor.GetCaretColumn();
+		string current = CodeEditor.GetLine(line);
+		if (CodeEditor.HasSelection() || CodeEditor.GetCaretCount() != 1 || column != current.Length)
+			return;
+		string before = string.Join("\n", Enumerable.Range(Math.Max(0, line - 20), Math.Min(line, 20) + 1)
+			.Select(index => CodeEditor.GetLine(index)));
+		string after = line + 1 < CodeEditor.GetLineCount() ? CodeEditor.GetLine(line + 1) : "";
+		try
 		{
-			_oldText = curText;
-			if (IsCompletionTrigger())
-				OnCompletionRequest();
+			string suffix = await new ForgeChatClient().SuggestLineAsync(before[^Math.Min(3000, before.Length)..], after[..Math.Min(300, after.Length)]);
+			if (revision == _completionRevision && IsInsideTree() && suffix.Length <= 300 && !suffix.Contains("```"))
+				CodeEditor.SetInlineSuggestion(suffix);
+		}
+		catch (Exception error)
+		{
+			GD.PushWarning($"Forge completion failed: {error.Message}");
 		}
 	}
 
@@ -1647,8 +1705,12 @@ public partial class TextEditorRoot : Node
 		return true;
 	}
 
-	public async void OnCompletionRequest()
+	public async void OnCompletionRequest(bool force = false)
 	{
+		_autoCompleteTimer.Stop();
+		int revision = ++_completionRevision;
+		if (CodeEditor.HasSelection() || CodeEditor.GetCaretCount() != 1)
+			return;
 		CodeEditCompletionContext context = new()
 		{
 			ScriptPath = Container.TargetFilePathAbsolute,
@@ -1657,19 +1719,64 @@ public partial class TextEditorRoot : Node
 			CursorColumn = CodeEditor.GetCaretColumn(),
 		};
 
-		List<CodeEditCompletionItem> items =
-			_completion != null
-				? await _completion.GetCompletionsAsync(context)
-				: GetBasicLanguageCompletions(context);
-
 		string wcaret = GetWordBeforeCaret();
-
-		foreach (CodeEditCompletionItem item in items)
+		string before = CodeEditor.GetLine(context.CursorLine)[..context.CursorColumn];
+		bool lua = Container.CodeCompletion == FileTypeEnum.Lua;
+		if (lua && Regex.IsMatch(before, """\b(?:game|world):GetService\(\s*["'][a-zA-Z0-9_]*$"""))
 		{
-			if (wcaret == item.InsertText)
+			CodeEditor.CancelCodeCompletion();
+			var services = World.Current == null
+				? Enumerable.Empty<string>()
+				: ScriptService.GetStaticObjects(World.Current).Where(pair => pair.Value is Instance).Select(pair => pair.Key);
+			foreach (string name in services.Concat(["Workspace", "World"]).Distinct().Order())
+				if (name.StartsWith(wcaret, StringComparison.OrdinalIgnoreCase))
+					CodeEditor.AddCodeCompletionOption(CodeEdit.CodeCompletionKind.Class, name, name);
+			CodeEditor.UpdateCodeCompletionOptions(true);
+			return;
+		}
+		if (!force && (CodeEditor.IsInComment(context.CursorLine, context.CursorColumn) >= 0
+			|| CodeEditor.IsInString(context.CursorLine, context.CursorColumn) >= 0))
+		{
+			CodeEditor.CancelCodeCompletion();
+			return;
+		}
+		List<CodeEditCompletionItem> items = GetBasicLanguageCompletions(context);
+		if (_completion != null)
+		{
+			try
 			{
-				return;
+				using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(450));
+				var server = await _completion.GetCompletionsAsync(context, timeout.Token).WaitAsync(timeout.Token);
+				var icons = items.Where(item => item.Icon != null)
+					.DistinctBy(item => item.InsertText)
+					.ToDictionary(item => item.InsertText, item => item.Icon);
+				for (int i = 0; i < server.Count; i++)
+				{
+					var item = server[i];
+					if (icons.TryGetValue(item.InsertText, out var icon))
+						item.Icon = icon;
+					server[i] = item;
+				}
+				items.InsertRange(0, server);
 			}
+			catch (OperationCanceledException) { }
+			catch (Exception error)
+			{
+				GD.PushWarning(error.Message);
+			}
+		}
+		if (revision != _completionRevision || !IsInsideTree() || CodeEditor.Text != context.Content)
+			return;
+
+		items = items.Where(item => item.InsertText.Length > 0 && item.InsertText != wcaret
+				&& (force || item.InsertText.StartsWith(wcaret, StringComparison.OrdinalIgnoreCase)))
+			.DistinctBy(item => item.InsertText, StringComparer.Ordinal)
+			.OrderByDescending(item => item.InsertText.StartsWith(wcaret, StringComparison.Ordinal))
+			.Take(150).ToList();
+		if (items.Count == 0)
+		{
+			CodeEditor.CancelCodeCompletion();
+			return;
 		}
 
 		if (
@@ -1679,8 +1786,8 @@ public partial class TextEditorRoot : Node
 		)
 		{
 			CodeEditCompletionItem inlineItem = items.FirstOrDefault(item =>
-				item.InsertText.Length > wcaret.Length
-				&& item.InsertText.StartsWith(wcaret, StringComparison.OrdinalIgnoreCase)
+				wcaret.Length > 0 && item.InsertText.Length > wcaret.Length
+				&& item.InsertText.StartsWith(wcaret, StringComparison.Ordinal)
 			);
 			CodeEditor.SetInlineSuggestion(
 				string.IsNullOrEmpty(inlineItem.InsertText)
@@ -1697,8 +1804,8 @@ public partial class TextEditorRoot : Node
 				CodeEdit.CodeCompletionKind.Function => "Method",
 				_ => "None",
 			};
-			Texture2D? icon = null;
-			if (iconTxt != null)
+			Texture2D? icon = item.Icon;
+			if (icon == null && iconTxt != null)
 			{
 				icon = GD.Load<Texture2D>(CodeCompletionIconPath.PathJoin(iconTxt + ".svg"));
 			}
@@ -1710,10 +1817,10 @@ public partial class TextEditorRoot : Node
 				display,
 				item.InsertText,
 				icon: icon,
-				location: -1
+				location: 0
 			);
 		}
-		CodeEditor.UpdateCodeCompletionOptions(false);
+		CodeEditor.UpdateCodeCompletionOptions(force || before.EndsWith(".") || before.EndsWith(":"));
 	}
 
 	private static bool IsManagedScriptLanguage(FileTypeEnum fileType) =>
@@ -1729,35 +1836,159 @@ public partial class TextEditorRoot : Node
 	{
 		string line = CodeEditor.GetLine(context.CursorLine);
 		string before = line[..Math.Min(context.CursorColumn, line.Length)];
-		bool member = before.TrimEnd().EndsWith(".", StringComparison.Ordinal);
+		bool lua = Container.CodeCompletion == FileTypeEnum.Lua;
+		string prefix = GetWordBeforeCaret();
+		string receiver = before[..^prefix.Length];
+		bool method = receiver.EndsWith(":");
+		bool member = receiver.EndsWith(".") || (lua && method);
+		List<CodeEditCompletionItem> results = [];
+		if (!lua)
+			return ManagedCompletions(Container.CodeCompletion, context.Content, receiver, prefix);
+		Type? target = lua && member ? _completion?.AddDatamodelChildCompletions(context, results) : null;
+		if (lua && target == null && member)
+		{
+			Match variable = Regex.Match(receiver, @"\b(\w+)[.:]$");
+			if (variable.Success && World.Current is World world)
+			{
+				string name = Regex.Escape(variable.Groups[1].Value);
+				Match service = Regex.Match(context.Content,
+					$$"""\blocal\s+{{name}}\s*=\s*(?:game|world):GetService\(\s*["'](\w+)["']""");
+				if (service.Success)
+					target = world.GetService(service.Groups[1].Value)?.GetType();
+			}
+			if (receiver.EndsWith("game.") || receiver.EndsWith("game:") || receiver.EndsWith("world.") || receiver.EndsWith("world:"))
+				target = typeof(World);
+			else if (receiver.EndsWith("script.") || receiver.EndsWith("script:"))
+				target = typeof(BrickVerse.Datamodel.Script);
+		}
 		IEnumerable<(string Name, CodeEdit.CodeCompletionKind Kind, string Detail)> values = member
-			? GetReflectedScriptMembers()
+			? GetReflectedScriptMembers(target)
 			: GetReflectedScriptGlobals();
-		return values
+		if (lua && !member && World.Current is World current)
+		{
+			foreach (var (name, value) in ScriptService.GetStaticObjects(current))
+			{
+				if (value is Instance instance && name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+					results.Add(new CodeEditCompletionItem
+					{
+						DisplayText = name,
+						InsertText = name,
+						Icon = CreatorIconRegistry.Resolve(instance),
+						Kind = CodeEdit.CodeCompletionKind.Variable,
+						Detail = instance.ClassName,
+					});
+			}
+		}
+		if (lua && !member)
+			values = values.Concat(LuaCompletionService.LuaKeywords.Select(keyword =>
+				(keyword, CodeEdit.CodeCompletionKind.PlainText, "Luau")));
+		results.AddRange(values
+			.Where(value => !method || value.Kind == CodeEdit.CodeCompletionKind.Function)
 			.GroupBy(value => value.Name, StringComparer.Ordinal)
 			.Select(group => group.First())
 			.OrderBy(value => value.Name, StringComparer.OrdinalIgnoreCase)
 			.Select(value => new CodeEditCompletionItem
 			{
 				DisplayText = value.Name,
-				InsertText = value.Name,
+				InsertText = value.Name + (lua && value.Kind == CodeEdit.CodeCompletionKind.Function ? "()" : ""),
 				Kind = value.Kind,
+				Icon = value.Kind == CodeEdit.CodeCompletionKind.Class && typeof(Instance).Assembly.GetType($"BrickVerse.Datamodel.{value.Name}") is Type type
+					&& typeof(Instance).IsAssignableFrom(type)
+					? CreatorIconRegistry.ResolveClass(Container.TargetSession, value.Name)
+					: null,
 				Detail = value.Detail,
 				Documentation = value.Detail,
 			})
-			.ToList();
+			.ToList());
+		return results;
+	}
+
+	private static List<CodeEditCompletionItem> ManagedCompletions(
+		FileTypeEnum language, string content, string receiver, string prefix)
+	{
+		var results = new List<CodeEditCompletionItem>();
+		void Add(string names, string detail, CodeEdit.CodeCompletionKind kind)
+		{
+			foreach (string name in names.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+			{
+				if (!name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+				results.Add(new CodeEditCompletionItem
+				{
+					DisplayText = name, InsertText = name, Detail = detail, Kind = kind,
+				});
+			}
+		}
+
+		bool js = language is FileTypeEnum.JavaScript or FileTypeEnum.TypeScript;
+		var function = CodeEdit.CodeCompletionKind.Function;
+		var keyword = CodeEdit.CodeCompletionKind.PlainText;
+		var variable = CodeEdit.CodeCompletionKind.Variable;
+		var member = Regex.Match(receiver, @"([a-zA-Z_$][\w$]*)(?:\?\.|\.|::|->)$");
+		if (member.Success)
+		{
+			string target = member.Groups[1].Value;
+			if (js)
+			{
+				switch (target)
+				{
+					case "console":
+						Add("log warn error info debug trace table assert clear count countReset dir group groupEnd time timeEnd timeLog", "console", function);
+						break;
+					case "Math":
+						Add("abs ceil floor round random min max pow sqrt sin cos tan trunc", "Math", function);
+						Add("PI E", "Math", CodeEdit.CodeCompletionKind.Member);
+						break;
+					case "JSON": Add("stringify parse", "JSON", function); break;
+					case "Object": Add("keys values entries assign freeze fromEntries hasOwn", "Object", function); break;
+					case "Array": Add("from isArray of", "Array", function); break;
+					case "Promise": Add("all allSettled any race resolve reject", "Promise", function); break;
+					default:
+						string escaped = Regex.Escape(target);
+						if (Regex.IsMatch(content, @"\b" + escaped + @"\s*=\s*\["))
+							Add("map filter reduce find forEach push pop slice splice includes join sort", "Array", function);
+						else if (Regex.IsMatch(content, @"\b" + escaped + @"\s*=\s*['""]"))
+							Add("trim split includes replace slice startsWith endsWith toUpperCase toLowerCase", "String", function);
+						break;
+				}
+			}
+			else if (language == FileTypeEnum.CSharp && target == "Console")
+				Add("Write WriteLine Read ReadLine ReadKey Clear", "System.Console", function);
+			else if (language == FileTypeEnum.Cpp && target == "std")
+				Add("cout cin cerr endl string vector map set unique_ptr shared_ptr", "std", variable);
+			else if (target is "game" or "world" or "script")
+			{
+				var type = target == "script" ? typeof(BrickVerse.Datamodel.Script) : typeof(World);
+				foreach (var item in GetReflectedScriptMembers(type)) Add(item.Name, item.Detail, item.Kind);
+			}
+			return results;
+		}
+		if (js)
+		{
+			Add("console Math JSON Object Array Promise String Number Boolean Date Map Set Error", "JavaScript", variable);
+			Add("const let var function async await return if else for while switch case break continue class new import export default try catch finally throw typeof instanceof true false null undefined", "JavaScript", keyword);
+			if (language == FileTypeEnum.TypeScript)
+				Add("interface type extends implements readonly keyof unknown never any number string boolean", "TypeScript", keyword);
+		}
+		else if (language == FileTypeEnum.CSharp)
+			Add("Console string int float bool var class public private static void new async await return using namespace if else for foreach while try catch", "C#", keyword);
+		else
+			Add("std auto const class struct int float bool void return if else for while namespace using template", "C++", keyword);
+		foreach (Match local in Regex.Matches(content, @"\b(?:const|let|var|function|class|auto|int|float|string|bool)\s+([a-zA-Z_$][\w$]*)"))
+			Add(local.Groups[1].Value, "Local", variable);
+		foreach (var item in GetReflectedScriptGlobals()) Add(item.Name, item.Detail, item.Kind);
+		return results;
 	}
 
 	private static IEnumerable<(
 		string Name,
 		CodeEdit.CodeCompletionKind Kind,
 		string Detail
-	)> GetReflectedScriptMembers()
+	)> GetReflectedScriptMembers(Type? target)
 	{
 		IEnumerable<Type> types = typeof(IScriptObject)
 			.Assembly.GetTypes()
 			.Where(type => type.IsPublic && typeof(IScriptObject).IsAssignableFrom(type));
-		foreach (Type type in types)
+		foreach (Type type in target == null ? types : new[] { target })
 		{
 			foreach (
 				PropertyInfo property in type.GetProperties(
@@ -1828,6 +2059,46 @@ public partial class TextEditorRoot : Node
 				);
 	}
 
+	private void BuildStatusBar()
+	{
+		var parent = _statusBar.GetParent();
+		var panel = new PanelContainer();
+		var background = new StyleBoxFlat { BgColor = Color.FromHtml("#171C25") };
+		background.SetContentMarginAll(6);
+		background.ContentMarginLeft = background.ContentMarginRight = 12;
+		panel.AddThemeStyleboxOverride("panel", background);
+		parent.AddChild(panel);
+		var row = new HBoxContainer();
+		row.AddThemeConstantOverride("separation", 8);
+		panel.AddChild(row);
+		_statusBar.Reparent(row, false);
+		_statusBar.AutowrapMode = TextServer.AutowrapMode.Off;
+		_statusBar.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+		_languageStatus = new Label();
+		_originStatus = new Label { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+		foreach (var (label, icon, color) in new[]
+		{
+			(_languageStatus, "code-xml", "#8CC6FF"),
+			(_originStatus, "file-text", "#BBC4D3"),
+			(_statusBar, "terminal", "#88DCC4"),
+		})
+		{
+			var image = new TextureRect
+			{
+				Texture = GD.Load<Texture2D>($"res://assets/textures/creator/lucide/{icon}.svg"),
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+				CustomMinimumSize = new(15, 15),
+				Modulate = Color.FromHtml(color),
+			};
+			row.AddChild(image);
+			if (label != _statusBar) row.AddChild(label);
+			else row.MoveChild(label, row.GetChildCount() - 1);
+			label.AddThemeColorOverride("font_color", Color.FromHtml(color));
+			label.AddThemeFontSizeOverride("font_size", 12);
+		}
+	}
+
 	private void UpdateStatusBar()
 	{
 		int lineIndex = CodeEditor.GetCaretLine() + 1;
@@ -1840,8 +2111,9 @@ public partial class TextEditorRoot : Node
 			: Path.GetExtension(Container.TargetFilePathAbsolute).TrimStart('.').ToUpperInvariant();
 		if (string.IsNullOrWhiteSpace(language))
 			language = "Plain Text";
-		_statusBar.Text =
-			$"{language}  •  Ln {lineIndex}, Col {column}  •  {Container.OriginTabName}";
+		_languageStatus.Text = language;
+		_originStatus.Text = Container.OriginTabName;
+		_statusBar.Text = $"Ln {lineIndex}, Col {column}";
 	}
 
 	public string GetWordBeforeCaret()

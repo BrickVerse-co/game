@@ -35,6 +35,15 @@ public partial class StatusBar : Control
 		var connection = GetNode<Label>("Labels/Connection");
 		var labels = GetNode<HBoxContainer>("Labels");
 		labels.AddThemeConstantOverride("separation", 12);
+		var mcp = new Button
+		{
+			Flat = true, ThemeTypeVariation = "CreatorIconButton",
+			TooltipText = "Open Creator MCP", FocusMode = FocusModeEnum.None,
+		};
+		mcp.AddThemeFontSizeOverride("font_size", 11);
+		mcp.Pressed += CustomMcpServer.Open;
+		labels.AddChild(mcp);
+		labels.MoveChild(mcp, metrics.GetIndex());
 		metrics.AddThemeFontSizeOverride("font_size", 11);
 		_versionLabel.AddThemeFontSizeOverride("font_size", 11);
 		void UpdateIndicators()
@@ -44,6 +53,9 @@ public partial class StatusBar : Control
 				: team?.TeamCreateEnabled == true ? "●   Team Create connecting" : "●   Local session";
 			connection.AddThemeColorOverride("font_color", new Color(team?.Connected == true ? "8FC6A6" : "A3A5AB"));
 			connection.TooltipText = team?.LastConnectionError ?? "";
+			bool running = CustomMcpServer.Running;
+			mcp.Text = running ? $"●  MCP  {CustomMcpServer.SessionCount}" : "○  MCP off";
+			mcp.AddThemeColorOverride("font_color", new Color(running ? "8FC6A6" : "A3A5AB"));
 			double memory = Performance.GetMonitor(Performance.Monitor.MemoryStatic) / 1073741824.0;
 			metrics.Text = $"{Engine.GetFramesPerSecond()} FPS   •   {memory:N1} GB";
 		}

@@ -25,7 +25,7 @@ public partial class RibbonToolButton : Button
 	public override void _Pressed()
 	{
 		CreatorService.Interface.ToolMode = ToolMode;
-		World.Current?.CreatorContext?.Gizmos?.RefreshVisuals();
+		World.EditTarget?.CreatorContext?.Gizmos?.RefreshVisuals();
 		World.Current?.Container?.GrabFocus();
 		base._Pressed();
 	}

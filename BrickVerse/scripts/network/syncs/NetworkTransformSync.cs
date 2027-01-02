@@ -433,7 +433,7 @@ public partial class NetworkTransformSync : Instance
 	)
 	{
 		// If not ready, return
-		if (!dyn.IsNetworkReady)
+		if (!dyn.IsNetworkReady || !dyn.ShouldReplicate)
 			return;
 		if (!dyn.Root.IsLoaded)
 			return;
