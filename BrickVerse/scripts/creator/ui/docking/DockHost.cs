@@ -60,6 +60,15 @@ public sealed partial class DockHost : VBoxContainer
 		}
 		_tabBar.CustomMinimumSize = new(0, 34);
 		_tabBar.TabSelected += OnTabSelected;
+		_tabBar.GuiInput += input =>
+		{
+			if (input is InputEventMouseButton { Pressed: true, DoubleClick: true, ButtonIndex: MouseButton.Left } mouse
+				&& _tabBar.GetTabIdxAtPoint(mouse.Position) >= 0)
+			{
+				_tabBar.AcceptEvent();
+				ToggleMinimized();
+			}
+		};
 		_tabBar.TabClosePressed += OnTabClosePressed;
 		var bar = GetNode<HBoxContainer>("Bar");
 		bar.AddThemeConstantOverride("separation", 0);
@@ -207,6 +216,17 @@ public sealed partial class DockHost : VBoxContainer
 		_minimized = false;
 		_body.Show();
 		QueueRedraw();
+	}
+
+	internal void CollapseFromRail()
+	{
+		if (IsBottom || FindCollapsiblePanel() is not { } side)
+		{
+			if (!_minimized)
+				ToggleMinimized();
+		}
+		else
+			side.SetCollapsed(true);
 	}
 
 	private void ToggleMinimized()
@@ -431,6 +451,7 @@ public sealed partial class DockHost : VBoxContainer
 		{
 			_syncingTabSelection = false;
 		}
+		DockManager.NotifyPanelStateChanged();
 	}
 
 	public override void _Draw()

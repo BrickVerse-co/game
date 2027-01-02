@@ -49,6 +49,7 @@ public sealed partial class NetworkService : Instance
 	private const double IdleCheckIntervalSec = 30;
 	private const ulong ActivityReportIntervalMs = 15 * 1000;
 	private const double ClientJoinProgressTimeoutSeconds = 40;
+	private const float ClientConnectTimeoutSec = 40;
 
 	// TODO: Narrow this down
 	private const int MaxBroadcastPacketPerSec = 100;
@@ -645,6 +646,31 @@ public sealed partial class NetworkService : Instance
 
 		SetupPeer();
 		OnSessionStarted();
+		int generation = ++_clientJoinWatchdogGeneration;
+		_ = MonitorClientConnectionAsync(generation, address, port);
+	}
+
+	private async Task MonitorClientConnectionAsync(int generation, string address, int port)
+	{
+		await Globals.Singleton.WaitAsync(ClientConnectTimeoutSec);
+		if (
+			generation != _clientJoinWatchdogGeneration
+			|| ClientConnected
+			|| IsDisconnected
+		)
+		{
+			return;
+		}
+
+		string reportID = Guid.NewGuid().ToString("N")[..8];
+		BV.PrintErr(
+			$"[JoinFailure:{reportID}] ENet connection was not established within "
+				+ $"{ClientConnectTimeoutSec} seconds for {address}:{port}."
+		);
+		DisconnectSelf(
+			$"Could not connect to the game server. Please retry. If this keeps happening, share report ID {reportID} with support.",
+			DisconnectionCodeEnum.ConnectionTimeout
+		);
 	}
 
 	private async void ServerSendHeartbeat()
@@ -1654,6 +1680,15 @@ public sealed partial class NetworkService : Instance
 		[JsonInclude]
 		public int Sequence = 0;
 
+		[JsonInclude]
+		public string AtomicGroupNetworkID = "";
+
+		[JsonInclude]
+		public int AtomicGroupMemberCount = 0;
+
+		[JsonInclude]
+		public long ResidencyGeneration = 0;
+
 		public override readonly bool Equals(object? obj)
 		{
 			return obj is NetReplicateData n && n.NetworkID == NetworkID;
@@ -1707,6 +1742,9 @@ public sealed partial class NetworkService : Instance
 
 		[JsonInclude]
 		public byte[] Value = null!;
+
+		[JsonInclude]
+		public long ResidencyGeneration = 0;
 	}
 
 	[MemoryPackable]

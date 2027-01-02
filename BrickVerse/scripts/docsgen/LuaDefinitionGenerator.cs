@@ -9,6 +9,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using BrickVerse.Datamodel.Services;
 using Godot;
 using static BrickVerse.DocsGen.APIReferenceGenerator;
 
@@ -19,17 +20,25 @@ public class LuaDefinitionGenerator
 	private const string CodeHintPath = "res://modules/creator/codehint/luau/";
 	private static readonly string[] SkippedMetamethods = ["__iter"];
 
+	internal static bool ContainsAllEnums(string definitions) =>
+		ScriptService.EnumMap.All(pair =>
+			GetEnumDeclarationLines(pair.Key, pair.Value.Name)
+				.All(line => definitions.Contains(line, StringComparison.Ordinal))
+			&& GetEnumOptionLines(pair.Key, Enum.GetNames(pair.Value))
+				.All(line => definitions.Contains(line, StringComparison.Ordinal))
+		);
+
+	internal static string[] GetEnumDeclarationLines(string name, string internalName) =>
+		name == internalName
+			? [$"declare class {internalName} extends Enum"]
+			: [$"declare class {name} end", $"declare class {internalName} extends Enum"];
+
+	internal static string[] GetEnumOptionLines(string name, IEnumerable<string> options) =>
+		options.Select(item => $"\t{item}:{name}").ToArray();
+
 	public static void GenerateDocFiles(string atFolder)
 	{
-		// Clear old lua folder
-		string[] files = Directory.GetFiles(atFolder);
-
 		APIReferenceRoot refer = GenerateReferences();
-
-		foreach (string file in files)
-		{
-			File.Delete(file);
-		}
 
 		StringBuilder builder = new();
 
@@ -79,12 +88,10 @@ public class LuaDefinitionGenerator
 
 		foreach (ScriptEnum e in refer.Enums)
 		{
-			builder.AppendLine($"declare class {e.Name} end");
-			builder.AppendLine($"declare class {e.InternalName} extends Enum");
-			foreach (string item in e.Options)
-			{
-				builder.AppendLine($"\t{item}:{e.Name}");
-			}
+			foreach (string declaration in GetEnumDeclarationLines(e.Name, e.InternalName))
+				builder.AppendLine(declaration);
+			foreach (string option in GetEnumOptionLines(e.Name, e.Options))
+				builder.AppendLine(option);
 			builder.AppendLine($"end");
 		}
 

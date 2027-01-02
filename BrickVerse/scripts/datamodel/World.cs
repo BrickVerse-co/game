@@ -176,6 +176,22 @@ public sealed partial class World : Instance
 	internal string? PrefabFilePath;
 	internal Instance? PrefabRoot;
 	internal bool IsPrefabEditor => !string.IsNullOrWhiteSpace(PrefabFilePath);
+
+	/// <summary>A playtest world currently mirrored into the Creator Explorer and Properties.</summary>
+	internal bool IsLiveInspected;
+
+	/// <summary>The viewport of a playtest Server view, which has the editor tools of a creator world.</summary>
+	internal Godot.Control? LiveViewport;
+	internal bool HasCreatorTools => SessionType == SessionTypeEnum.Creator || LiveViewport != null;
+
+	/// <summary>
+	/// The world which edit commands apply to: the playtest Server view's world, nothing in a
+	/// Client view, otherwise the edited world. Saving and publishing always use Current.
+	/// </summary>
+	internal static World? EditTarget =>
+		BrickVerse.Creator.UI.EmbeddedPlaytest.TryGetViewedWorld(out World? live)
+			? (live!.LiveViewport != null ? live : null)
+			: Current;
 #endif
 	internal Viewport? RootViewport { get; set; }
 	internal ClientEntry? Entry { get; set; }

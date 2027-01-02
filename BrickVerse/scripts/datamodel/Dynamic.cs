@@ -804,7 +804,7 @@ public partial class Dynamic : Instance
 	{
 		if (Root == null)
 			return;
-		if (Root.SessionType != World.SessionTypeEnum.Creator)
+		if (!Root.HasCreatorTools)
 			return;
 
 		_boundArea3D = new() { Monitorable = true, Monitoring = false };
@@ -827,7 +827,7 @@ public partial class Dynamic : Instance
 			return;
 		if (Root == null)
 			return;
-		if (Root.SessionType != World.SessionTypeEnum.Creator)
+		if (!Root.HasCreatorTools)
 			return;
 
 		Aabb bound = CalculateBounds();

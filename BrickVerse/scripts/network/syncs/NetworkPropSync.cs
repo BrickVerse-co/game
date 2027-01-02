@@ -30,11 +30,15 @@ public sealed partial class NetworkPropSync : Instance
 	private const int MaxPropBatchBytes = 2 * 1024 * 1024;
 	private const int MaxPendingPropObjects = 4096;
 	private const int MaxPendingPropsPerObject = 1024;
+	internal const int MaxPendingPropCount = ReplicationQueueLimits.MaxPendingPropCount;
+	internal const int MaxPendingPropBytes = ReplicationQueueLimits.MaxPendingPropBytes;
 
 	internal NetworkService NetService = null!;
 
 	// Queue of pending prop updates (waiting for their NetworkedObject to spawn)
-	private readonly Dictionary<string, List<NetPropReplicateData>> _pendingProps = [];
+	private readonly Dictionary<string, Dictionary<string, NetPropReplicateData>> _pendingProps = [];
+	private int _pendingPropCount;
+	private int _pendingPropBytes;
 
 	// Queue of pending references (waiting for recipient to spawn)
 	public readonly Dictionary<NetPropNetworkedObjectRef, NetworkedObject> PendingRefs = [];
@@ -549,6 +553,8 @@ public sealed partial class NetworkPropSync : Instance
 	[NetRpc(AuthorityMode.Authority, TransferMode = TransferMode.Reliable, TransferChannel = 1)]
 	private void NetRecvPropUpdateBatch(string netID, byte[] propDataRaw)
 	{
+		if (NetService.ReplicateSync.IsNetworkObjectRemoved(netID))
+			return;
 		if (propDataRaw == null || propDataRaw.Length > MaxPropBatchBytes)
 		{
 			BV.PrintErr("Rejected oversized property batch for ", netID);
@@ -580,53 +586,159 @@ public sealed partial class NetworkPropSync : Instance
 		}
 		else
 		{
-			QueuePendingProps(netID, propReplicates);
+			QueuePendingProps(netID, propReplicates, true);
 		}
 	}
 
-	private void QueuePendingProps(string netID, IEnumerable<NetPropReplicateData> props)
+	private void QueuePendingProps(
+		string netID,
+		IEnumerable<NetPropReplicateData> props,
+		bool isReliable
+	)
 	{
-		if (!_pendingProps.TryGetValue(netID, out List<NetPropReplicateData>? pending))
-		{
-			if (_pendingProps.Count >= MaxPendingPropObjects)
-			{
-				BV.PrintErr("Pending property object limit reached; dropping updates for ", netID);
-				return;
-			}
-			pending = [];
-			_pendingProps[netID] = pending;
-		}
-
 		foreach (NetPropReplicateData prop in props)
 		{
+			if (
+				string.IsNullOrEmpty(prop.Name)
+				|| prop.ValueRaw is not { Length: <= MaxPropBatchBytes }
+			)
+			{
+				RejectPendingPropQueue(netID, "received an invalid property update", isReliable);
+				return;
+			}
+
+			if (
+				!_pendingProps.TryGetValue(
+					netID,
+					out Dictionary<string, NetPropReplicateData>? pending
+				)
+			)
+			{
+				if (_pendingProps.Count >= MaxPendingPropObjects)
+				{
+					RejectPendingPropQueue(netID, "pending property object limit reached", isReliable);
+					return;
+				}
+				_pendingProps[netID] = pending = new(StringComparer.Ordinal);
+			}
+
+			int estimatedBytes = EstimatePendingPropBytes(prop);
+			if (pending.TryGetValue(prop.Name, out NetPropReplicateData previous))
+			{
+				if (prop.Sequence <= previous.Sequence)
+					continue;
+
+				int previousBytes = EstimatePendingPropBytes(previous);
+				if (
+					!ReplicationQueueLimits.CanReplacePendingProp(
+						_pendingPropCount,
+						_pendingPropBytes,
+						previousBytes,
+						estimatedBytes
+					)
+				)
+				{
+					RejectPendingPropQueue(netID, "pending property byte limit reached", isReliable);
+					return;
+				}
+				pending[prop.Name] = prop;
+				_pendingPropBytes += estimatedBytes - previousBytes;
+				continue;
+			}
+
 			if (pending.Count >= MaxPendingPropsPerObject)
 			{
-				BV.PrintErr("Pending property limit reached for ", netID);
-				break;
+				RejectPendingPropQueue(netID, "pending property limit reached", isReliable);
+				return;
 			}
-			if (prop.ValueRaw is { Length: <= MaxSerializedPropBytes })
-				pending.Add(prop);
+			if (
+				!ReplicationQueueLimits.CanQueuePendingProp(
+					_pendingPropCount,
+					_pendingPropBytes,
+					estimatedBytes
+				)
+			)
+			{
+				RejectPendingPropQueue(netID, "pending property byte limit reached", isReliable);
+				return;
+			}
+			pending.Add(prop.Name, prop);
+			_pendingPropCount++;
+			_pendingPropBytes += estimatedBytes;
 		}
+	}
+
+	private void RejectPendingPropQueue(string netID, string reason, bool isReliable)
+	{
+		if (!isReliable)
+		{
+			if (
+				_pendingProps.TryGetValue(
+					netID,
+					out Dictionary<string, NetPropReplicateData>? pending
+				)
+				&& pending.Count == 0
+			)
+				_pendingProps.Remove(netID);
+			BV.PrintWarn("Dropped an unreliable property update for ", netID, ": ", reason);
+			return;
+		}
+		BV.PrintErr("Could not queue reliable property updates for ", netID, ": ", reason);
+		NetService.DisconnectSelf(
+			"Could not apply a world update. Please retry. If this keeps happening, report the issue.",
+			DisconnectionCodeEnum.ConnectionFailure
+		);
+	}
+
+	private static int EstimatePendingPropBytes(NetPropReplicateData prop) =>
+		(int)
+			Math.Min(
+				int.MaxValue,
+				32L + (long)(prop.Name?.Length ?? 0) * sizeof(char) + (prop.ValueRaw?.Length ?? 0)
+			);
+
+	private static int EstimatePendingPropsBytes(IEnumerable<NetPropReplicateData> props)
+	{
+		long bytes = 0;
+		foreach (NetPropReplicateData prop in props)
+			bytes += EstimatePendingPropBytes(prop);
+		return (int)Math.Min(int.MaxValue, bytes);
 	}
 
 	/// Flush pending props
 	public void FlushPendingProps(NetworkedObject netObj)
 	{
 		string netID = netObj.NetworkedObjectID;
-		if (_pendingProps.TryGetValue(netID, out List<NetPropReplicateData>? queued))
+		if (
+			_pendingProps.TryGetValue(
+				netID,
+				out Dictionary<string, NetPropReplicateData>? queued
+			)
+		)
 		{
-			foreach (NetPropReplicateData r in queued)
+			foreach (NetPropReplicateData r in queued.Values)
 			{
 				netObj.RecvPropUpdate(r.Name, r.ValueRaw, r.Sequence);
 			}
 
 			_pendingProps.Remove(netID);
+			_pendingPropCount -= queued.Count;
+			_pendingPropBytes -= EstimatePendingPropsBytes(queued.Values);
 		}
 	}
 
 	internal void DiscardPendingProps(string netID)
 	{
-		_pendingProps.Remove(netID);
+		if (
+			_pendingProps.Remove(
+				netID,
+				out Dictionary<string, NetPropReplicateData>? queued
+			)
+		)
+		{
+			_pendingPropCount -= queued.Count;
+			_pendingPropBytes -= EstimatePendingPropsBytes(queued.Values);
+		}
 	}
 
 	// Resolve objects that point to another object
@@ -723,16 +835,16 @@ public sealed partial class NetworkPropSync : Instance
 	[NetRpc(AuthorityMode.Authority, TransferMode = TransferMode.Reliable)]
 	private void NetRecvBatchedPropsReliable(byte[] propsRaw)
 	{
-		NetRecvBatchedProps(propsRaw);
+		NetRecvBatchedProps(propsRaw, true);
 	}
 
 	[NetRpc(AuthorityMode.Authority, TransferMode = TransferMode.Unreliable)]
 	private void NetRecvBatchedPropsUnreliable(byte[] propsRaw)
 	{
-		NetRecvBatchedProps(propsRaw);
+		NetRecvBatchedProps(propsRaw, false);
 	}
 
-	private void NetRecvBatchedProps(byte[] propsRaw)
+	private void NetRecvBatchedProps(byte[] propsRaw, bool isReliable)
 	{
 		if (propsRaw == null || propsRaw.Length > MaxPropBatchBytes)
 			return;
@@ -763,7 +875,8 @@ public sealed partial class NetworkPropSync : Instance
 						Name = p.PropName,
 						ValueRaw = p.PropValueRaw,
 						Sequence = p.Sequence,
-					})
+					}),
+					isReliable
 				);
 				continue;
 			}

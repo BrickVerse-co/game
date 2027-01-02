@@ -10,7 +10,10 @@ public sealed class ReplicationAcknowledgementTests
 	[Theory]
 	[InlineData("NetRecvChunk")]
 	[InlineData("NetAckPlaceReplicationChunk")]
-	public void SnapshotTrafficUsesItsOwnReliableChannel(string methodName)
+	[InlineData("NetAckStreamingChunk")]
+	[InlineData("NetRecvReplicate")]
+	[InlineData("NetRecvReplicateRemove")]
+	public void ReplicationLifecycleTrafficUsesItsOwnReliableChannel(string methodName)
 	{
 		MethodInfo? method = typeof(NetworkReplicateSync).GetMethod(methodName,
 			BindingFlags.NonPublic | BindingFlags.Instance);
@@ -39,5 +42,96 @@ public sealed class ReplicationAcknowledgementTests
 		int acknowledged, int sent, int index, int expected)
 	{
 		Assert.Equal(expected, NetworkReplicateSync.AdvanceChunkAcknowledgement(acknowledged, sent, index));
+	}
+
+	[Theory]
+	[InlineData(false, true, 1, false, false)]
+	[InlineData(true, false, 1, false, false)]
+	[InlineData(true, false, 1, true, true)]
+	[InlineData(true, true, 0, true, false)]
+	[InlineData(true, true, 1, false, true)]
+	public void StreamingPollReconcilesDisabledPeersAndRequiresConnectedServerPeers(
+		bool isServer,
+		bool streamingEnabled,
+		int peerCount,
+		bool hasReconciliationWork,
+		bool expected
+	)
+	{
+		Assert.Equal(
+			expected,
+			NetworkReplicateSync.ShouldPollStreamingPeers(
+				isServer,
+				streamingEnabled,
+				peerCount,
+				hasReconciliationWork
+			)
+		);
+	}
+
+	[Theory]
+	[InlineData(0, 0, false)]
+	[InlineData(4, 0, false)]
+	[InlineData(4, 4, true)]
+	[InlineData(3, 4, false)]
+	public void StreamingAcknowledgementOnlyMatchesCurrentPositiveSequence(
+		long expectedSequence,
+		long receivedSequence,
+		bool expected
+	)
+	{
+		Assert.Equal(
+			expected,
+			NetworkReplicateSync.MatchesStreamingAcknowledgement(
+				expectedSequence,
+				receivedSequence
+			)
+		);
+	}
+
+	[Theory]
+	[InlineData(0, 0, 1, true)]
+	[InlineData(1, 0, 1, true)]
+	[InlineData(1, 0, 2, false)]
+	[InlineData(1, 1, 2, false)]
+	[InlineData(-1, 0, 1, false)]
+	public void StreamingSequenceUsesExactlyOneChunkAndRejectsNegativeValues(
+		long sequence,
+		int chunkIndex,
+		int chunkCount,
+		bool expected
+	)
+	{
+		Assert.Equal(
+			expected,
+			NetworkReplicateSync.HasValidStreamingChunkMetadata(sequence, chunkIndex, chunkCount)
+		);
+	}
+
+	[Theory]
+	[InlineData(-1, false)]
+	[InlineData(0, true)]
+	[InlineData(4, true)]
+	[InlineData(5, false)]
+	public void StreamingRetriesHaveAFiniteLimit(int retryCount, bool expected)
+	{
+		Assert.Equal(expected, NetworkReplicateSync.CanRetryStreamingChunk(retryCount));
+	}
+
+	[Theory]
+	[InlineData(false, false, false)]
+	[InlineData(false, true, false)]
+	[InlineData(true, false, false)]
+	[InlineData(true, true, true)]
+	public void DeferredReparentUpdateWaitsUntilObjectAndParentAreResident(
+		bool objectIsResident,
+		bool parentIsResident,
+		bool expected
+	)
+	{
+		Assert.Equal(
+			expected,
+			NetworkReplicateSync.CanFlushDeferredReplicate(objectIsResident, parentIsResident)
+		);
 	}
 }

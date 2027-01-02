@@ -155,6 +155,7 @@ public sealed partial class GameSetting : Instance
 
 	internal void InvokeChanged(object value) => Changed.Invoke(value);
 
+	[ScriptEnum]
 	public enum SettingTypeEnum
 	{
 		Boolean,

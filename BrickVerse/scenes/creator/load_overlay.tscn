@@ -1,10 +1,10 @@
 [gd_scene format=3 uid="uid://ba2m71tw3g6mf"]
 
 [ext_resource type="Script" uid="uid://k116yf3eiwrf" path="res://scripts/creator/ui/LoadOverlay.cs" id="1_4enpk"]
-[ext_resource type="FontFile" uid="uid://bcqd3fm44o8nd" path="res://assets/fonts/Montserrat-Regular.ttf" id="2_regular"]
+[ext_resource type="FontFile" path="res://assets/fonts/creator/Inter-Variable.ttf" id="2_regular"]
 [ext_resource type="Texture2D" uid="uid://ngfx6aps7f0g" path="res://assets/textures/logo/boot.png" id="2_uuln2"]
-[ext_resource type="FontFile" uid="uid://uhvraicn27bd" path="res://assets/fonts/Montserrat-SemiBold.ttf" id="3_semibold"]
-[ext_resource type="FontFile" uid="uid://brlqij14aeyxy" path="res://assets/fonts/Montserrat-Medium.ttf" id="5_mapjl"]
+[ext_resource type="FontFile" path="res://assets/fonts/creator/Inter-Variable.ttf" id="3_semibold"]
+[ext_resource type="FontFile" path="res://assets/fonts/creator/Inter-Variable.ttf" id="5_mapjl"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_backdrop"]
 bg_color = Color(0.047, 0.049, 0.063, 0.96)
@@ -69,7 +69,7 @@ ProgressBar/styles/background = SubResource("StyleBoxFlat_progress_bg")
 ProgressBar/styles/fill = SubResource("StyleBoxFlat_progress_fill")
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mapjl"]
-bg_color = Color(0.1764706, 0.6039216, 0.9764706, 1)
+bg_color = Color(0.34, 0.65, 1, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
@@ -102,7 +102,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="LoadingCard" type="PanelContainer" parent="CenterContainer" unique_id=1627541567]
-custom_minimum_size = Vector2(520, 0)
+custom_minimum_size = Vector2(460, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_card")
 
@@ -165,11 +165,11 @@ clip_text = true
 text_overrun_behavior = 3
 
 [node name="ProgressBar" type="ProgressBar" parent="CenterContainer/LoadingCard/CardMargin/CardContent" unique_id=817448421]
-custom_minimum_size = Vector2(0, 14)
+custom_minimum_size = Vector2(0, 6)
 layout_mode = 2
 theme = SubResource("Theme_load_overlay")
 theme_override_styles/fill = SubResource("StyleBoxFlat_mapjl")
-value = 35.0
+value = 0.0
 show_percentage = false
 
 [node name="Footer" type="HBoxContainer" parent="CenterContainer/LoadingCard/CardMargin/CardContent" unique_id=817448422]
@@ -181,12 +181,12 @@ size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.78, 0.78, 0.82, 0.72)
 theme_override_fonts/font = ExtResource("5_mapjl")
 theme_override_font_sizes/font_size = 11
-text = "BrickVerse Creator"
+text = "Project progress"
 
 [node name="Activity" type="Label" parent="CenterContainer/LoadingCard/CardMargin/CardContent/Footer" unique_id=817448424]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.1764706, 0.6039216, 0.9764706, 1)
+theme_override_colors/font_color = Color(0.34, 0.65, 1, 1)
 theme_override_fonts/font = ExtResource("3_semibold")
 theme_override_font_sizes/font_size = 11
-text = "WORKING"
+text = "Preparing…"
 horizontal_alignment = 2

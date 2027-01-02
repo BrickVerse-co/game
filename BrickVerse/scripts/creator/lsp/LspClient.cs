@@ -137,7 +137,11 @@ public class LspClient : IDisposable
 			cancellationToken
 		);
 
-		return rawResult.Deserialize(LspJsonContext.Default.LspCompletionItemArray);
+		if (rawResult.ValueKind == JsonValueKind.Object && rawResult.TryGetProperty("items", out var items))
+			rawResult = items;
+		return rawResult.ValueKind == JsonValueKind.Array
+			? rawResult.Deserialize(LspJsonContext.Default.LspCompletionItemArray)
+			: null;
 	}
 
 	public async Task<LspHover?> RequestHoverAsync(

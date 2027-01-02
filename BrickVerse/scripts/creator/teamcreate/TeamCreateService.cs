@@ -255,6 +255,7 @@ public sealed partial class TeamCreateService : Node
 		{
 			_window = new TeamCreateSessionWindow(this);
 			CreatorService.Interface.AddChild(_window);
+			CreatorService.Interface.AttachModalBackdrop(_window);
 		}
 		_window.Refresh();
 		_window.PopupCentered();

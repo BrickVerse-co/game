@@ -276,7 +276,7 @@ public sealed partial class Ribbon : Control
 
 	public override void _Process(double delta)
 	{
-		Instance[] selected = World.Current?.CreatorContext?.Selections?.GetSelected() ?? [];
+		Instance[] selected = World.EditTarget?.CreatorContext?.Selections?.GetSelected() ?? [];
 		string signature = string.Join(',', selected.Select(instance => instance.ObjectID));
 		if (signature == _lastSelectionSignature)
 			return;
@@ -311,7 +311,7 @@ public sealed partial class Ribbon : Control
 				menu.AddItem("Group as Model", 0);
 				menu.AddItem("Group as Folder", 1);
 				menu.IdPressed += id =>
-					World.Current?.CreatorContext.Selections.GroupSelected(
+					World.EditTarget?.CreatorContext.Selections.GroupSelected(
 						id == 1
 							? CreatorHistory.GroupAsEnum.Folder
 							: CreatorHistory.GroupAsEnum.Model
@@ -368,7 +368,7 @@ public sealed partial class Ribbon : Control
 			"Lock or unlock selected instances",
 			button =>
 				button.Pressed += () =>
-					World.Current?.CreatorContext.Selections.ToggleLockSelected()
+					World.EditTarget?.CreatorContext.Selections.ToggleLockSelected()
 		);
 		AddModelAction(
 			model,
@@ -603,7 +603,7 @@ public sealed partial class Ribbon : Control
 
 	private static void ArrangeUI(UIArrange operation)
 	{
-		World? world = World.Current;
+		World? world = World.EditTarget;
 		if (world == null)
 			return;
 		UIField[] fields = world
@@ -689,7 +689,7 @@ public sealed partial class Ribbon : Control
 
 	private static void ApplyUIConstraints(long command)
 	{
-		World? world = World.Current;
+		World? world = World.EditTarget;
 		if (world == null)
 			return;
 		UIField[] fields = world
@@ -739,7 +739,7 @@ public sealed partial class Ribbon : Control
 
 	private static void ApplyUILayout(UILayoutPreset preset)
 	{
-		World? world = World.Current;
+		World? world = World.EditTarget;
 		if (world == null)
 			return;
 		UIField[] fields = world
@@ -870,7 +870,7 @@ public sealed partial class Ribbon : Control
 
 	private static void ResetPivots()
 	{
-		World? world = World.Current;
+		World? world = World.EditTarget;
 		if (world == null)
 			return;
 		Dynamic[] targets = world
@@ -914,7 +914,7 @@ public sealed partial class Ribbon : Control
 
 	private static void SetAnchored(int command)
 	{
-		World? world = World.Current;
+		World? world = World.EditTarget;
 		if (world == null)
 			return;
 		IEnumerable<Physical> source = world
@@ -953,7 +953,7 @@ public sealed partial class Ribbon : Control
 
 	private static void CreateWeld()
 	{
-		World? world = World.Current;
+		World? world = World.EditTarget;
 		if (world == null)
 			return;
 		Physical[] parts = world
@@ -989,7 +989,7 @@ public sealed partial class Ribbon : Control
 			);
 			return;
 		}
-		World? world = World.Current;
+		World? world = World.EditTarget;
 		if (world == null)
 			return;
 		Dynamic[] items = world.CreatorContext.Selections.GetSelected().OfType<Dynamic>().ToArray();
@@ -1037,7 +1037,7 @@ public sealed partial class Ribbon : Control
 			menu.AddItem(effects[i].Label, i);
 		menu.IdPressed += id =>
 		{
-			World? world = World.Current;
+			World? world = World.EditTarget;
 			if (world == null)
 				return;
 			Instance parent =
@@ -1296,7 +1296,7 @@ public sealed partial class Ribbon : Control
 
 	private static void InsertShape(Part.ShapeEnum? shape, bool isIcosphere, string displayName)
 	{
-		World? world = World.Current;
+		World? world = World.EditTarget;
 		if (world == null)
 			return;
 		Entity entity;
@@ -1443,7 +1443,7 @@ public sealed partial class Ribbon : Control
 	private static void ActivateTool(ToolModeEnum toolMode)
 	{
 		CreatorService.Interface.ToolMode = toolMode;
-		World.Current?.CreatorContext?.Gizmos?.RefreshVisuals();
+		World.EditTarget?.CreatorContext?.Gizmos?.RefreshVisuals();
 		switch (toolMode)
 		{
 			case ToolModeEnum.Paint:

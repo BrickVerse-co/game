@@ -35,7 +35,8 @@ public partial class CreatorClipboard : Node
 
 	public async Task<Instance[]?> GetClipboard()
 	{
-		if (World.Current == null)
+		World? world = World.EditTarget;
+		if (world == null)
 			return null;
 		if (_clipboard == null)
 			return null;
@@ -43,7 +44,7 @@ public partial class CreatorClipboard : Node
 		foreach (PolyRootData item in _clipboard)
 		{
 			Instance? i = LoadModelFromRootData(
-				World.Current,
+				world,
 				item,
 				globalLoadContext: new() { AssignModelRoot = false }
 			);
@@ -60,9 +61,10 @@ public partial class CreatorClipboard : Node
 
 	public async Task SetClipboardToSelected()
 	{
-		if (World.Current == null)
+		World? world = World.EditTarget;
+		if (world == null)
 			return;
-		await SetClipboard([.. World.Current.CreatorContext.Selections.SelectedInstances]);
+		await SetClipboard([.. world.CreatorContext.Selections.SelectedInstances]);
 		string oldClipboard = DisplayServer.ClipboardGet();
 
 		if (oldClipboard.StartsWith(OldClipboardPrefix))
@@ -73,9 +75,9 @@ public partial class CreatorClipboard : Node
 
 	public async Task PasteClipboard(bool pasteInto = false)
 	{
-		if (World.Current == null)
+		World? root = World.EditTarget;
+		if (root == null)
 			return;
-		World root = World.Current;
 		CreatorSelections selections = root.CreatorContext.Selections;
 
 		// Load old creator base64 clipboard

@@ -77,7 +77,7 @@ public sealed partial class CreatorSelections : Instance
 
 		if (instance is UIField field)
 		{
-			Root.Container!.UIGizmos.AddBox(field);
+			Root.Container?.UIGizmos.AddBox(field);
 		}
 
 		Selected.Invoke(instance);

@@ -63,7 +63,7 @@ public partial class LogDispatcher : NetworkedObject
 
 	public void LogWarning(Datamodel.Script from, string content, int sourceLine = 0)
 	{
-		BV.PrintV($"[Lua] {from.NetworkPath} {content}");
+		BV.WriteLocal(LogTypeEnum.Warning, $"[Lua] {from.NetworkPath} {content}");
 		DispatchLog(
 			new()
 			{
@@ -79,7 +79,7 @@ public partial class LogDispatcher : NetworkedObject
 
 	public void LogInfo(Datamodel.Script from, string content, int sourceLine = 0)
 	{
-		BV.PrintV($"[Lua] {from.NetworkPath} {content}");
+		BV.WriteLocal(LogTypeEnum.Info, $"[Lua] {from.NetworkPath} {content}");
 		DispatchLog(
 			new()
 			{
@@ -95,7 +95,7 @@ public partial class LogDispatcher : NetworkedObject
 
 	public void LogError(Datamodel.Script from, string content, int sourceLine = 0)
 	{
-		BV.PrintErrV($"[Lua] {from.NetworkPath} {content}");
+		BV.WriteLocal(LogTypeEnum.Error, $"[Lua] {from.NetworkPath} {content}");
 		DispatchLog(
 			new()
 			{
@@ -148,7 +148,9 @@ public partial class LogDispatcher : NetworkedObject
 			}
 			// TODO: Turn this into an event instead? Maybe dispatch it to BV
 #if CREATOR
-			DebugConsole.Singleton?.NewLog(data);
+			// In an attached playtest the client already wrote forwarded logs to this console.
+			if (!preserveSource || Root.Entry?.IsEmbeddedTest != true)
+				DebugConsole.Singleton?.NewLog(data);
 #endif
 		});
 		if (Root.Entry?.DebugAgent != null)

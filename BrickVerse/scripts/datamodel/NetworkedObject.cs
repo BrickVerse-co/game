@@ -343,7 +343,12 @@ public partial class NetworkedObject : IScriptObject
 	internal bool IsPropReady { get; set; } = false;
 
 	internal bool ShouldReplicate = true;
-	internal bool ShouldReplicateChild => this is not ServerHidden;
+	internal bool ShouldReplicateChild =>
+		this is not ServerHidden
+#if CREATOR
+		&& this is not Creator.CreatorContextService
+#endif
+	;
 
 	// If local peer id matches, is server (owns everything), or doesn't exist in server (client owns it's local thing)
 	protected bool HasAuthority =>
@@ -1016,7 +1021,14 @@ public partial class NetworkedObject : IScriptObject
 			return;
 
 		// Determine should replicatte
-		if (this is Instance i && i.IsDescendantOfClass<ServerHidden>())
+		if (
+			this is Instance i && i.IsDescendantOfClass<ServerHidden>()
+#if CREATOR
+			// The playtest server's editor tools are local to the Creator.
+			|| this is Creator.CreatorContextService
+			|| this is Instance tool && tool.IsDescendantOfClass<Creator.CreatorContextService>()
+#endif
+		)
 		{
 			ShouldReplicate = false;
 		}
@@ -2112,6 +2124,10 @@ public partial class NetworkedObject : IScriptObject
 			throw new InvalidOperationException("Cannot destroy a player, use Kick instead.");
 		if (IsDeleted)
 			return;
+		string[] descendantNetworkIDs =
+			Root?.Network?.IsServer == true && !DeletedAsChild
+				? GetNetworkDescendants().Select(item => item.NetworkedObjectID).ToArray()
+				: [];
 
 		Destroying?.Invoke();
 
@@ -2140,7 +2156,7 @@ public partial class NetworkedObject : IScriptObject
 		// Send remove command explicitly to make sure it's in order
 		if (Root != null && Root.Network != null && Root.Network.IsServer && !DeletedAsChild)
 		{
-			Root.Network.ReplicateSync.SendNetReplicateRemove(this);
+			Root.Network.ReplicateSync.SendNetReplicateRemove(this, descendantNetworkIDs);
 		}
 	}
 

@@ -26,11 +26,6 @@ namespace BrickVerse.Datamodel.Services;
 [Static("Insert"), ExplorerExclude, SaveIgnore]
 public sealed partial class InsertService : Instance
 {
-	// CharacterPreview.tsx centers ClassicPose.obj using these vertical bounds.
-	private const float MarketplaceCharacterBoundsMinY = -0.4980669915676117f;
-	private const float MarketplaceCharacterBoundsMaxY = 0.421999990940094f;
-	private const float MarketplaceRigOffsetY = 0.5f;
-
 	private readonly BVHttpClient _httpClient = new();
 	private static readonly Dictionary<string, APIStoreItem> _storeItemCache = [];
 
@@ -257,39 +252,14 @@ public sealed partial class InsertService : Instance
 		mesh.CanCollide = false;
 		mesh.Anchored = true;
 		accessory.Name = string.IsNullOrWhiteSpace(name) ? $"Accessory_{marketplaceId}" : name;
-		accessory.TargetAttachment = GetAccessoryAttachment(accessoryType);
+		accessory.TargetAttachment = MarketplaceRig.AttachmentFor(accessoryType);
 
-		// Convert the legacy marketplace coordinates to the engine mesh scale
 		APIPosition3 position = meshPosition ?? new APIPosition3();
-		float frontendCharacterCenterY =
-			(MarketplaceCharacterBoundsMinY + MarketplaceCharacterBoundsMaxY) * 0.5f;
-		mesh.LocalPosition =
-			new Vector3(position.X, position.Y - frontendCharacterCenterY, position.Z)
-				* Mesh.ImportedAssetScale
-			+ Vector3.Up * MarketplaceRigOffsetY;
-
-		mesh.LocalPosition += Vector3.Up * 0.17f;
+		mesh.LocalPosition = MarketplaceRig.ToLocal(
+			new Vector3(position.X, position.Y, position.Z)
+		);
 
 		return accessory;
-	}
-
-	private static BrickversianModel.CharacterAttachmentEnum GetAccessoryAttachment(
-		string? accessoryType
-	)
-	{
-		string normalized = (accessoryType ?? "")
-			.Replace("_", "", StringComparison.Ordinal)
-			.Replace("-", "", StringComparison.Ordinal)
-			.Replace(" ", "", StringComparison.Ordinal)
-			.ToLowerInvariant();
-
-		return normalized switch
-		{
-			"neckaccessory" or "frontaccessory" or "backaccessory" or "shoulderaccessory" =>
-				BrickversianModel.CharacterAttachmentEnum.UpperTorso,
-			"waistaccessory" => BrickversianModel.CharacterAttachmentEnum.LowerTorso,
-			_ => BrickversianModel.CharacterAttachmentEnum.Head,
-		};
 	}
 
 	[ScriptMethod]

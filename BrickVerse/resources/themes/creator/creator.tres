@@ -5,7 +5,7 @@
 [ext_resource type="Texture2D" uid="uid://dbcumhwkqrv6y" path="res://assets/textures/creator/submenu.png" id="3_ybbki"]
 [ext_resource type="Texture2D" uid="uid://doxoiftxoxbxh" path="res://assets/textures/creator/tree-arrow-expanded.svg" id="5_tree_expanded"]
 [ext_resource type="Texture2D" uid="uid://b8ijuju13o60y" path="res://assets/textures/creator/tree-arrow-collapsed.svg" id="6_tree_collapsed"]
-[ext_resource type="Texture2D" uid="uid://eh73dq328feq" path="res://assets/textures/creator/close.svg" id="7_4lhb5"]
+[ext_resource type="Texture2D" path="res://assets/textures/creator/lucide/x.svg" id="7_4lhb5"]
 [ext_resource type="Texture2D" uid="uid://loo0e1dnrcbq" path="res://assets/textures/creator/tree-arrow-collapsed-mirrored.svg" id="7_tree_collapsed_mirrored"]
 [ext_resource type="FontFile" uid="uid://b50m2vfqbwoo1" path="res://assets/fonts/creator/Inter-Variable.ttf" id="Inter"]
 
@@ -547,6 +547,7 @@ corner_radius_top_left = 6
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
+expand_margin_top = 34.0
 
 [sub_resource type="StyleBoxFlat" id="WindowUnfocused"]
 content_margin_left = 1.0
@@ -870,6 +871,8 @@ VSplitContainer/constants/separation = 2
 Window/colors/title_color = Color(0.9, 0.9, 0.93, 1)
 Window/colors/title_outline_modulate = Color(0, 0, 0, 0)
 Window/constants/title_height = 34
+Window/constants/close_h_offset = 30
+Window/constants/close_v_offset = 28
 Window/constants/title_outline_size = 0
 Window/font_sizes/title_font_size = 12
 Window/icons/close = ExtResource("7_4lhb5")

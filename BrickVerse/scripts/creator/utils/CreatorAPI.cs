@@ -117,6 +117,16 @@ public static class CreatorAPI
 		return JsonDocument.Parse(await response.Content.ReadAsStringAsync());
 	}
 
+	internal static async Task<string> RequestForgeTicket(CancellationToken cancellation)
+	{
+		if (!IsUserAuthenticated) throw new AuthenticationException("Creator sign-in required.");
+		using var response = await _client.PostAsync(
+			Globals.ApiEndpoint.PathJoin("/v3/auth/creator-forge/issue"), new ByteArrayContent([]), cancellation);
+		response.EnsureSuccessStatusCode();
+		using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellation));
+		return document.RootElement.GetProperty("ticket").GetString()!;
+	}
+
 	public static async Task<JsonDocument> GetAuthenticatedJson(string apiPath)
 	{
 		if (!IsUserAuthenticated || string.IsNullOrWhiteSpace(Token))
@@ -1749,6 +1759,80 @@ public static class CreatorAPI
 			UniverseId = long.Parse(nextUniverseId),
 			Link = Globals.MainEndpoint.PathJoin("/worlds/" + nextWorldId),
 		};
+	}
+
+	/// <summary>Publishes a marketplace (UGC) item and returns its website link.</summary>
+	public static async Task<string> UploadMarketplaceItem(
+		string type,
+		string name,
+		string description,
+		string ownerType,
+		string ownerId,
+		byte[]? texturePng,
+		byte[]? meshGlb,
+		Godot.Vector3 meshPos = default,
+		int limitedStock = 0
+	)
+	{
+		if (!IsUserAuthenticated)
+			throw new AuthenticationException("Log in to publish items.");
+
+		using MultipartFormDataContent form = new()
+		{
+			BVHttpClient.FormString("captchaToken", "studio-upload"),
+			BVHttpClient.FormString("type", type),
+			BVHttpClient.FormString("name", name),
+			BVHttpClient.FormString("description", description),
+			BVHttpClient.FormString("ownerType", ownerType),
+			BVHttpClient.FormString("ownerId", ownerId),
+			BVHttpClient.FormString("isLimited", limitedStock > 0 ? "true" : "false"),
+		};
+		if (limitedStock > 0)
+			form.Add(BVHttpClient.FormString("limitedStock", limitedStock.ToString()));
+
+		if (texturePng != null)
+			form.Add(BVHttpClient.FormFile("files", "texture.png", texturePng, "image/png"));
+		if (meshGlb != null)
+		{
+			form.Add(BVHttpClient.FormFile("files", "mesh.glb", meshGlb, "model/gltf-binary"));
+			form.Add(BVHttpClient.FormString("meshPosX", Number(meshPos.X)));
+			form.Add(BVHttpClient.FormString("meshPosY", Number(meshPos.Y)));
+			form.Add(BVHttpClient.FormString("meshPosZ", Number(meshPos.Z)));
+		}
+
+		using HttpResponseMessage msg = await _client.PostAsync(
+			Globals.ApiEndpoint.PathJoin("/v3/marketplace/create"),
+			form
+		);
+		string body = await msg.Content.ReadAsStringAsync();
+
+		string message = "";
+		string itemId = "";
+		bool success = false;
+		try
+		{
+			using JsonDocument doc = JsonDocument.Parse(body);
+			JsonElement root = doc.RootElement;
+			success = root.TryGetProperty("success", out JsonElement ok) && ok.GetBoolean();
+			if (root.TryGetProperty("message", out JsonElement text))
+				message = text.ToString();
+			if (root.TryGetProperty("itemId", out JsonElement id))
+				itemId = id.ToString();
+		}
+		catch (JsonException)
+		{
+			message = body;
+		}
+
+		if (!msg.IsSuccessStatusCode || !success)
+			throw new InvalidOperationException(
+				message.Length > 0 ? message : $"Upload failed (HTTP {(int)msg.StatusCode})."
+			);
+
+		return Globals.MainEndpoint.PathJoin("/market/" + itemId);
+
+		static string Number(float value) =>
+			value.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
 	}
 
 	public static async Task<CreatorPublishResponse> UploadAsset(

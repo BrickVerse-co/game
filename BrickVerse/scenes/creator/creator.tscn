@@ -1388,12 +1388,16 @@ offset_right = 48.0
 offset_bottom = -30.0
 theme_type_variation = &"CreatorRail"
 
-[node name="Scroll" type="ScrollContainer" parent="GUI/DockRail" unique_id=1286024254]
+[node name="Layout" type="VBoxContainer" parent="GUI/DockRail"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Scroll" type="ScrollContainer" parent="GUI/DockRail/Layout" unique_id=1286024254]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="Actions" type="VBoxContainer" parent="GUI/DockRail/Scroll" unique_id=261445416]
+[node name="Actions" type="VBoxContainer" parent="GUI/DockRail/Layout/Scroll" unique_id=261445416]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3

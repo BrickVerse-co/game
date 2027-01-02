@@ -110,11 +110,12 @@ public partial class ExplorerItemContextMenu : ContextMenu
 			AddIconItem("book", "Open Documentation", 59);
 			AddSeparator();
 			AddIconItem("image-square", "Override icon for this instance…", 81);
-			AddIconItem(
-				"image-square",
-				$"Override icon for all {CreatorIconRegistry.GetIconClassName(Target!)} instances…",
-				82
-			);
+			if (Target!.Root.LinkedSession != null)
+				AddIconItem(
+					"image-square",
+					$"Override icon for all {CreatorIconRegistry.GetIconClassName(Target)} instances…",
+					82
+				);
 			if (CreatorIconRegistry.GetInstanceOverride(Target!) != null)
 				AddIconItem("trash", "Reset this instance icon", 83);
 			if (

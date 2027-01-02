@@ -54,7 +54,7 @@ boot_splash/image="uid://bs34jgixa1n2r"
 config/icon="uid://y1tgfxo86kip"
 config/macos_native_icon="res://assets/textures/logo/logo.icns"
 config/windows_native_icon="res://assets/textures/logo/logo.ico"
-boot_splash/minimum_display_time=3000
+boot_splash/minimum_display_time=0
 
 [autoload]
 

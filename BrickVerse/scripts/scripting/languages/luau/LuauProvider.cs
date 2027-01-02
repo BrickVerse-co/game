@@ -167,7 +167,10 @@ public sealed partial class LuauProvider : IScriptLanguageProvider
 
 	public void Run(Script script)
 	{
-		BV.Print("Running script: ", script.LuaPath);
+		if (script.IsConsoleCommand)
+			script.Root.ScriptService.Logger.LogInfo(script, "> " + script.Source);
+		else
+			BV.Print("Running script: ", script.LuaPath);
 		LuaState state = InitalizeScript(script);
 
 		// Try compile

@@ -9,6 +9,7 @@ using BrickVerse.Attributes;
 using BrickVerse.Datamodel;
 using BrickVerse.Datamodel.Services;
 using BrickVerse.Networking;
+using BrickVerse.Networking.Synchronizers;
 using BrickVerse.Shared;
 using BrickVerse.Utils;
 using BrickVerse.Utils.Compression;
@@ -27,6 +28,7 @@ public partial class NetworkTransformSync : Instance
 	private const int MaxCompressedTransformBytes = 256 * 1024;
 	private const int MaxDecompressedTransformBytes = 8 * 1024 * 1024;
 	private const int MaxDecompressedSnapshotChunkBytes = 512 * 1024;
+	internal const int MaxPendingTransformObjects = ReplicationQueueLimits.MaxPendingTransformObjects;
 	private const int SnapshotObjectsPerChunk = 300;
 	private const int SnapshotChunksInFlight = 4;
 	private const int SnapshotChunksPerFrame = 4;
@@ -112,7 +114,7 @@ public partial class NetworkTransformSync : Instance
 			.Root.GetReplicateDescendants()
 			.Where(obj => NetService.ReplicateSync.IsReplicatedToPeer(peerID, obj))
 			.ToArray();
-		NetBatchTransformData[] transforms = PackTransforms(allNetObjs);
+		NetBatchTransformData[] transforms = PackTransforms(allNetObjs, peerID);
 		List<byte[]> chunks = [];
 		foreach (
 			NetBatchTransformData[] chunk in ArrayUtils.Chunk(transforms, SnapshotObjectsPerChunk)
@@ -242,24 +244,32 @@ public partial class NetworkTransformSync : Instance
 			if (visible.Length == 0)
 				continue;
 			byte[] rawData = ZstdCompressionUtils.Compress(
-				SerializeUtils.Serialize(PackTransforms(visible))
+				SerializeUtils.Serialize(PackTransforms(visible, peerID))
 			);
 			RpcId(peerID, nameof(NetRecvChunk), rawData, false);
 		}
 	}
 
-	private static NetBatchTransformData[] PackTransforms(NetworkedObject[] netObjs)
+	private NetBatchTransformData[] PackTransforms(NetworkedObject[] netObjs, int peerID)
 	{
 		List<NetBatchTransformData> data = [];
 		foreach (NetworkedObject item in netObjs)
 		{
-			if (item is Dynamic dyn)
+			if (
+				item is Dynamic dyn
+				&& NetService.ReplicateSync.TryGetPeerResidencyGeneration(
+					peerID,
+					dyn.NetworkedObjectID,
+					out long residencyGeneration
+				)
+			)
 			{
 				data.Add(
 					new()
 					{
 						NetID = dyn.NetworkedObjectID,
 						Value = TransformPayloadDto.ToArray(dyn.GetLocalTransform()),
+						ResidencyGeneration = residencyGeneration,
 					}
 				);
 			}
@@ -285,6 +295,7 @@ public partial class NetworkTransformSync : Instance
 			}
 			RecvUpdateTransformHandler(
 				item.NetID,
+				item.ResidencyGeneration,
 				TransformPayloadDto.FromArray(item.Value),
 				1,
 				true,
@@ -378,6 +389,7 @@ public partial class NetworkTransformSync : Instance
 
 					RecvUpdateTransformHandler(
 						item.NetID,
+						item.ResidencyGeneration,
 						TransformPayloadDto.FromArray(item.Value),
 						1,
 						true,
@@ -421,7 +433,7 @@ public partial class NetworkTransformSync : Instance
 	)
 	{
 		// If not ready, return
-		if (!dyn.IsNetworkReady)
+		if (!dyn.IsNetworkReady || !dyn.ShouldReplicate)
 			return;
 		if (!dyn.Root.IsLoaded)
 			return;
@@ -436,6 +448,26 @@ public partial class NetworkTransformSync : Instance
 
 		TransformPayloadDto payload = TransformPayloadDto.FromGDTransform(dyn.GetLocalTransform());
 		string objID = dyn.NetworkedObjectID;
+		long residencyGeneration;
+		if (NetService.IsServer && sendTo != 0)
+		{
+			if (
+				!NetService.ReplicateSync.TryGetPeerResidencyGeneration(
+					sendTo,
+					objID,
+					out residencyGeneration
+				)
+			)
+				return;
+		}
+		else if (NetService.IsServer)
+		{
+			residencyGeneration = 0;
+		}
+		else
+		{
+			residencyGeneration = NetService.ReplicateSync.GetLocalResidencyGeneration(objID);
+		}
 
 		if (sendTo != 0)
 		{
@@ -445,13 +477,21 @@ public partial class NetworkTransformSync : Instance
 					sendTo,
 					nameof(NetRecvUpdateTransformReliable),
 					objID,
+					residencyGeneration,
 					payload,
 					lerpTransform
 				);
 			}
 			else
 			{
-				RpcId(sendTo, nameof(NetRecvUpdateTransform), objID, payload, lerpTransform);
+				RpcId(
+					sendTo,
+					nameof(NetRecvUpdateTransform),
+					objID,
+					residencyGeneration,
+					payload,
+					lerpTransform
+				);
 			}
 		}
 		else
@@ -460,7 +500,13 @@ public partial class NetworkTransformSync : Instance
 			{
 				foreach (int peerID in NetService.NetInstance.PeerIds)
 				{
-					if (!NetService.ReplicateSync.IsReplicatedToPeer(peerID, dyn))
+					if (
+						!NetService.ReplicateSync.TryGetPeerResidencyGeneration(
+							peerID,
+							objID,
+							out long peerResidencyGeneration
+						)
+					)
 						continue;
 					RpcId(
 						peerID,
@@ -468,6 +514,7 @@ public partial class NetworkTransformSync : Instance
 							? nameof(NetRecvUpdateTransformReliable)
 							: nameof(NetRecvUpdateTransform),
 						objID,
+						peerResidencyGeneration,
 						payload,
 						lerpTransform
 					);
@@ -480,11 +527,23 @@ public partial class NetworkTransformSync : Instance
 					BV.Print($"[Net] [Transform] {dyn.NetworkPath} Reliable update");
 				}
 
-				Rpc(nameof(NetRecvUpdateTransformReliable), objID, payload, lerpTransform);
+				Rpc(
+					nameof(NetRecvUpdateTransformReliable),
+					objID,
+					residencyGeneration,
+					payload,
+					lerpTransform
+				);
 			}
 			else
 			{
-				Rpc(nameof(NetRecvUpdateTransform), objID, payload, lerpTransform);
+				Rpc(
+					nameof(NetRecvUpdateTransform),
+					objID,
+					residencyGeneration,
+					payload,
+					lerpTransform
+				);
 			}
 		}
 	}
@@ -492,33 +551,69 @@ public partial class NetworkTransformSync : Instance
 	[NetRpc(AuthorityMode.Authority, TransferMode = TransferMode.UnreliableOrdered)]
 	private void NetRecvUpdateTransform(
 		string objID,
+		long residencyGeneration,
 		TransformPayloadDto transform,
 		bool lerpTransform
 	)
 	{
-		RecvUpdateTransformHandler(objID, transform, RemoteSenderId, false, lerpTransform);
+		RecvUpdateTransformHandler(
+			objID,
+			residencyGeneration,
+			transform,
+			RemoteSenderId,
+			false,
+			lerpTransform
+		);
 	}
 
 	[NetRpc(AuthorityMode.Authority, TransferMode = TransferMode.Reliable)]
 	private void NetRecvUpdateTransformReliable(
 		string objID,
+		long residencyGeneration,
 		TransformPayloadDto transform,
 		bool lerpTransform
 	)
 	{
-		RecvUpdateTransformHandler(objID, transform, RemoteSenderId, true, lerpTransform);
+		RecvUpdateTransformHandler(
+			objID,
+			residencyGeneration,
+			transform,
+			RemoteSenderId,
+			true,
+			lerpTransform
+		);
 	}
 
 	private void RecvUpdateTransformHandler(
 		string objID,
+		long residencyGeneration,
 		TransformPayloadDto transform,
 		int fromPeer,
 		bool isReliable,
 		bool lerpTransform
 	)
 	{
+		if (NetService.ReplicateSync.IsNetworkObjectRemoved(objID))
+			return;
+		if (
+			NetService.IsServer
+			&& !NetService.ReplicateSync.IsPeerResidencyGenerationCurrent(
+				fromPeer,
+				objID,
+				residencyGeneration
+			)
+		)
+			return;
 		if (NetService.Root.GetNetObjectFromID(objID) is Dynamic dyn)
 		{
+			if (
+				!NetService.IsServer
+				&& !NetService.ReplicateSync.IsLocalResidencyGenerationCurrent(
+					objID,
+					residencyGeneration
+				)
+			)
+				return;
 			dyn.UpdateTransformFromNet(
 				dyn.TransformNetworkPass(fromPeer, transform),
 				isReliable,
@@ -527,11 +622,21 @@ public partial class NetworkTransformSync : Instance
 		}
 		else
 		{
+			if (
+				!_pendingTransforms.ContainsKey(objID)
+				&& !ReplicationQueueLimits.CanQueuePendingTransform(_pendingTransforms.Count)
+			)
+				return;
 			if (_useNetworkLog)
 			{
 				BV.Print($"[Net] [Transform] [?] {objID} Pending");
 			}
-			_pendingTransforms[objID] = new() { Transform = transform, FromPeer = fromPeer };
+			_pendingTransforms[objID] = new()
+			{
+				Transform = transform,
+				FromPeer = fromPeer,
+				ResidencyGeneration = residencyGeneration,
+			};
 		}
 	}
 
@@ -547,7 +652,13 @@ public partial class NetworkTransformSync : Instance
 
 		if (_pendingTransforms.TryGetValue(objID, out var pending))
 		{
-			dyn.UpdateTransformFromNet(pending.Transform, true, false);
+			if (
+				NetService.ReplicateSync.IsLocalResidencyGenerationCurrent(
+					objID,
+					pending.ResidencyGeneration
+				)
+			)
+				dyn.UpdateTransformFromNet(pending.Transform, true, false);
 			_pendingTransforms.Remove(objID);
 		}
 	}
@@ -556,6 +667,8 @@ public partial class NetworkTransformSync : Instance
 	{
 		_pendingTransforms.Remove(netID);
 	}
+
+	internal void ClearPendingTransforms() => _pendingTransforms.Clear();
 
 	public void SendTransformToServer(Dynamic dyn, bool lerpTransform = false)
 	{
@@ -574,7 +687,14 @@ public partial class NetworkTransformSync : Instance
 		TransformPayloadDto payload = TransformPayloadDto.FromGDTransform(dyn.GetLocalTransform());
 		string objID = dyn.NetworkedObjectID;
 
-		RpcId(1, nameof(NetRecvTransformOnServer), objID, payload, lerpTransform);
+		RpcId(
+			1,
+			nameof(NetRecvTransformOnServer),
+			objID,
+			NetService.ReplicateSync.GetLocalResidencyGeneration(objID),
+			payload,
+			lerpTransform
+		);
 	}
 
 	public void BroadcastTransformFromServer(
@@ -609,11 +729,20 @@ public partial class NetworkTransformSync : Instance
 	[NetRpc(AuthorityMode.Any, TransferMode = TransferMode.UnreliableOrdered, CallLocal = false)]
 	private void NetRecvTransformOnServer(
 		string objID,
+		long residencyGeneration,
 		TransformPayloadDto transform,
 		bool lerpTransform
 	)
 	{
 		int fromPeer = RemoteSenderId;
+		if (
+			!NetService.ReplicateSync.IsPeerResidencyGenerationCurrent(
+				fromPeer,
+				objID,
+				residencyGeneration
+			)
+		)
+			return;
 
 		if (NetService.Root.GetNetObjectFromID(objID) is Dynamic dyn)
 		{
@@ -694,7 +823,20 @@ public partial class NetworkTransformSync : Instance
 					|| !NetService.ReplicateSync.IsReplicatedToPeer(peerID, pending.Dyn)
 				)
 					continue;
-				BatchTransformData data = new(objID, pending.Transform, pending.LerpTransform);
+				if (
+					!NetService.ReplicateSync.TryGetPeerResidencyGeneration(
+						peerID,
+						objID,
+						out long residencyGeneration
+					)
+				)
+					continue;
+				BatchTransformData data = new(
+					objID,
+					residencyGeneration,
+					pending.Transform,
+					pending.LerpTransform
+				);
 				(pending.Reliable ? reliable : unreliable).Add(data);
 			}
 
@@ -757,14 +899,14 @@ public partial class NetworkTransformSync : Instance
 			return;
 		foreach (var data in transforms)
 		{
-			if (NetService.Root.GetNetObjectFromID(data.ObjID) is Dynamic dyn)
-			{
-				dyn.UpdateTransformFromNet(
-					TransformPayloadDto.FromArray(data.Transform),
-					isReliable,
-					data.Lerp
-				);
-			}
+			RecvUpdateTransformHandler(
+				data.ObjID,
+				data.ResidencyGeneration,
+				TransformPayloadDto.FromArray(data.Transform),
+				RemoteSenderId,
+				isReliable,
+				data.Lerp
+			);
 		}
 	}
 
@@ -801,6 +943,7 @@ public partial class NetworkTransformSync : Instance
 	{
 		public TransformPayloadDto Transform = null!;
 		public int FromPeer;
+		public long ResidencyGeneration;
 		public int ToPeer = -1;
 	}
 
@@ -810,13 +953,20 @@ public partial class NetworkTransformSync : Instance
 		public string ObjID = null!;
 		public byte[] Transform = null!;
 		public bool Lerp = false;
+		public long ResidencyGeneration = 0;
 
 		[MemoryPackConstructor]
 		public BatchTransformData() { }
 
-		public BatchTransformData(string objID, TransformPayloadDto transform, bool lerp)
+		public BatchTransformData(
+			string objID,
+			long residencyGeneration,
+			TransformPayloadDto transform,
+			bool lerp
+		)
 		{
 			ObjID = objID;
+			ResidencyGeneration = residencyGeneration;
 			Transform = TransformPayloadDto.ToArray(transform);
 			Lerp = lerp;
 		}
