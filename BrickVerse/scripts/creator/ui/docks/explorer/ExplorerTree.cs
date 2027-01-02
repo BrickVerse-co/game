@@ -26,7 +26,7 @@ public partial class ExplorerTree : Tree
 		ItemActivated += OnItemActivated;
 		ButtonClicked += (item, _, id, _) =>
 		{
-			if (id != 1 || !ItemToInstance.TryGetValue(item, out Instance? instance))
+			if (id != 1 || Root.IsLiveInspected || !ItemToInstance.TryGetValue(item, out Instance? instance))
 				return;
 			if (instance.LinkedModel?.LinkedPath is string prefabPath)
 				Root.LinkedSession.OpenPrefab(prefabPath);
@@ -58,6 +58,22 @@ public partial class ExplorerTree : Tree
 
 	public override async void _GuiInput(InputEvent @event)
 	{
+		// Playtest Client worlds have no CreatorContext: only rename and delete apply.
+		if (IsClientView)
+		{
+			if (@event.IsActionPressed("rename"))
+			{
+				AcceptEvent();
+				EditSelected(true);
+			}
+			else if (@event.IsActionPressed("delete"))
+			{
+				AcceptEvent();
+				DeleteLiveSelection();
+			}
+			return;
+		}
+
 		if (@event is InputEventMouseButton mouseEvent)
 		{
 			if (mouseEvent is { ButtonIndex: MouseButton.Right, Pressed: true })
@@ -71,8 +87,7 @@ public partial class ExplorerTree : Tree
 					await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 					await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
-					List<Instance> instances = World
-						.Current!
+					List<Instance> instances = Root
 						.CreatorContext
 						.Selections
 						.SelectedInstances;
@@ -114,8 +129,33 @@ public partial class ExplorerTree : Tree
 		base._GuiInput(@event);
 	}
 
+	private void DeleteLiveSelection()
+	{
+		List<Instance> selected =
+		[
+			.. InstanceToItem
+				.Where(pair => IsInstanceValid(pair.Value) && pair.Value.IsSelected(0))
+				.Select(pair => pair.Key),
+		];
+		Properties.ClearRoot(Root);
+		foreach (Instance instance in selected)
+		{
+			if (
+				!instance.IsDeleted
+				&& instance != Root
+				&& !Attribute.IsDefined(instance.GetType(), typeof(Attributes.StaticAttribute))
+			)
+				instance.Destroy();
+		}
+	}
+
+	private bool IsClientView => Root is { IsLiveInspected: true, LiveViewport: null };
+
 	private void OnItemActivated()
 	{
+		if (Root.IsLiveInspected)
+			return;
+
 		TreeItem target = GetSelected();
 
 		if (target == null)
@@ -131,12 +171,15 @@ public partial class ExplorerTree : Tree
 		}
 		else if (clickedInstance?.LinkedModel?.LinkedPath is string prefabPath)
 		{
-			Root.LinkedSession.OpenPrefab(prefabPath);
+			Root.LinkedSession?.OpenPrefab(prefabPath);
 		}
 	}
 
 	public override Variant _GetDragData(Vector2 atPosition)
 	{
+		if (IsClientView)
+			return default;
+
 		return new InstanceDragData()
 		{
 			Instances =
@@ -152,7 +195,7 @@ public partial class ExplorerTree : Tree
 	{
 		DropModeFlags = (int)(DropModeFlagsEnum.OnItem | DropModeFlagsEnum.Inbetween);
 
-		return true;
+		return !IsClientView;
 	}
 
 	public override async void _DropData(Vector2 atPosition, Variant data)
@@ -228,7 +271,7 @@ public partial class ExplorerTree : Tree
 							Root.CreatorContext.Selections.Select(s);
 						}
 					}
-					else if (fileExt == Globals.ModelFileExtension)
+					else if (fileExt == Globals.ModelFileExtension && Root.LinkedSession != null)
 					{
 						_ = Root.LinkedSession.InsertModel(file, target);
 					}

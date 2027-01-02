@@ -232,6 +232,7 @@ public sealed partial class DeveloperToolsTab : MarginContainer
 			_executorScript?.Destroy();
 			_executorScript = root.New<ClientScript>(root.Environment);
 			_executorScript.Name = "DeveloperConsoleExecutor";
+			_executorScript.IsConsoleCommand = true;
 			_executorScript.Source = source;
 			_executorScript.Run();
 			_output.Text = "[color=#73daca]Executed. See Console for output.[/color]";

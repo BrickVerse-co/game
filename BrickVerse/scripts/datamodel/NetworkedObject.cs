@@ -343,7 +343,12 @@ public partial class NetworkedObject : IScriptObject
 	internal bool IsPropReady { get; set; } = false;
 
 	internal bool ShouldReplicate = true;
-	internal bool ShouldReplicateChild => this is not ServerHidden;
+	internal bool ShouldReplicateChild =>
+		this is not ServerHidden
+#if CREATOR
+		&& this is not Creator.CreatorContextService
+#endif
+	;
 
 	// If local peer id matches, is server (owns everything), or doesn't exist in server (client owns it's local thing)
 	protected bool HasAuthority =>
@@ -1016,7 +1021,14 @@ public partial class NetworkedObject : IScriptObject
 			return;
 
 		// Determine should replicatte
-		if (this is Instance i && i.IsDescendantOfClass<ServerHidden>())
+		if (
+			this is Instance i && i.IsDescendantOfClass<ServerHidden>()
+#if CREATOR
+			// The playtest server's editor tools are local to the Creator.
+			|| this is Creator.CreatorContextService
+			|| this is Instance tool && tool.IsDescendantOfClass<Creator.CreatorContextService>()
+#endif
+		)
 		{
 			ShouldReplicate = false;
 		}

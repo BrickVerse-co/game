@@ -81,6 +81,8 @@ public partial class ConsoleExecutor : HBoxContainer
 		{
 			Text = "Malicious Luau can compromise your account, steal data or destroy your project when you run it. Review every line. Cancel if you are unsure.",
 			AutowrapMode = TextServer.AutowrapMode.WordSmart,
+			// A wrapping label without a width measures itself one word per line and stretches the dialog.
+			CustomMinimumSize = new(510, 0),
 		});
 		fields.AddChild(new TextEdit
 		{
@@ -172,7 +174,10 @@ public partial class ConsoleExecutor : HBoxContainer
 			return;
 		}
 
-		World? world = World.Current;
+		// While an attached playtest is shown, run in the runtime the Explorer is showing.
+		bool runtime = EmbeddedPlaytest.TryGetViewedWorld(out World? world);
+		if (!runtime)
+			world = World.Current;
 
 		if (world == null)
 		{
@@ -197,20 +202,26 @@ public partial class ConsoleExecutor : HBoxContainer
 			);
 		}
 
-		if (!confirmed || !IsInsideTree())
+		if (!confirmed || !IsInsideTree() || world.IsDeleted)
 			return;
 
 		_isExecuting = true;
 		_executeButton.Disabled = true;
 		_codeField.Editable = false;
 
-		Datamodel.ClientScript? script = null;
+		Datamodel.Script? script = null;
 		bool succeeded = false;
 
 		try
 		{
-			script = world.New<Datamodel.ClientScript>(world.Environment);
+			if (!runtime)
+				script = world.New<Datamodel.ClientScript>(world.Environment);
+			else if (world.Network.IsServer)
+				script = world.New<Datamodel.ServerScript>(world.ScriptService);
+			else
+				script = world.New<Datamodel.ClientScript>(world.ScriptService);
 			script.Name = "ConsoleExecutor";
+			script.IsConsoleCommand = true;
 			script.Source = scriptSource;
 			script.PermissionFlags =
 				ScriptPermissionFlags.CreatorAccess | ScriptPermissionFlags.ContextAccess;
@@ -234,7 +245,7 @@ public partial class ConsoleExecutor : HBoxContainer
 		}
 		finally
 		{
-			if (script != null)
+			if (script != null && !script.IsDeleted)
 				script.Destroy();
 
 			if (IsInstanceValid(this))

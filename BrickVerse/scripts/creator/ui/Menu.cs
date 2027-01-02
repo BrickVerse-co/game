@@ -348,7 +348,7 @@ public sealed partial class Menu : PanelContainer
 					},
 					Pressed = () =>
 					{
-						World.Current?.CreatorContext.Selections.DeleteSelected();
+						World.EditTarget?.CreatorContext.Selections.DeleteSelected();
 					},
 				},
 				new MenuButtonItem()
@@ -361,7 +361,7 @@ public sealed partial class Menu : PanelContainer
 					},
 					Pressed = () =>
 					{
-						World.Current?.CreatorContext.Selections.DuplicateSelected();
+						World.EditTarget?.CreatorContext.Selections.DuplicateSelected();
 					},
 				},
 				new MenuButtonItem()
@@ -392,7 +392,7 @@ public sealed partial class Menu : PanelContainer
 					},
 					Pressed = () =>
 					{
-						World.Current?.CreatorContext.Selections.ToggleLockSelected();
+						World.EditTarget?.CreatorContext.Selections.ToggleLockSelected();
 					},
 				},
 				new MenuSeperatorItem(),
@@ -406,11 +406,10 @@ public sealed partial class Menu : PanelContainer
 					},
 					Pressed = () =>
 					{
-						if (World.Current == null)
+						World? world = World.EditTarget;
+						if (world == null)
 							return;
-						World.Current.CreatorContext.Selections.SelectChild(
-							World.Current.Environment
-						);
+						world.CreatorContext.Selections.SelectChild(world.Environment);
 					},
 				},
 				new MenuButtonItem()
@@ -533,7 +532,7 @@ public sealed partial class Menu : PanelContainer
 					},
 					Pressed = () =>
 					{
-						World.Current?.CreatorContext.Selections.GroupSelected();
+						World.EditTarget?.CreatorContext.Selections.GroupSelected();
 					},
 				},
 				new MenuButtonItem()
@@ -546,7 +545,7 @@ public sealed partial class Menu : PanelContainer
 					},
 					Pressed = () =>
 					{
-						World.Current?.CreatorContext.Selections.UngroupSelected();
+						World.EditTarget?.CreatorContext.Selections.UngroupSelected();
 					},
 				},
 				new MenuButtonItem()
@@ -567,7 +566,7 @@ public sealed partial class Menu : PanelContainer
 					},
 					Pressed = () =>
 					{
-						World.Current?.CreatorContext.Selections.GroupSelected(
+						World.EditTarget?.CreatorContext.Selections.GroupSelected(
 							Datamodel.Creator.CreatorHistory.GroupAsEnum.Folder
 						);
 					},
@@ -590,7 +589,7 @@ public sealed partial class Menu : PanelContainer
 					},
 					Pressed = () =>
 					{
-						World.Current?.CreatorContext.Selections.GroupSelected(
+						World.EditTarget?.CreatorContext.Selections.GroupSelected(
 							Datamodel.Creator.CreatorHistory.GroupAsEnum.RigidBody
 						);
 					},
@@ -813,7 +812,7 @@ public sealed partial class Menu : PanelContainer
 					Text = "Frame Selection",
 					Icon = "focus",
 					RequireGameOpen = true,
-					Pressed = () => World.Current?.CreatorContext.Freelook.MoveToSelected(),
+					Pressed = () => World.EditTarget?.CreatorContext.Freelook.MoveToSelected(),
 				},
 				new MenuButtonItem()
 				{

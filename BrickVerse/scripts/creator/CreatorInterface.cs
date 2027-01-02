@@ -261,7 +261,7 @@ public partial class CreatorInterface : Control, IScriptObject
 			CreatorSettingKeys.Interface.MoveGizmoStyle
 		);
 		ShowTransformTips = settings.Get<bool>(CreatorSettingKeys.Interface.ShowTransformTips);
-		World.Current?.CreatorContext?.Gizmos?.RefreshVisuals();
+		World.EditTarget?.CreatorContext?.Gizmos?.RefreshVisuals();
 	}
 
 	private void ApplyThemeMode()
@@ -577,14 +577,15 @@ public partial class CreatorInterface : Control, IScriptObject
 
 		try
 		{
+			World world = World.EditTarget ?? World.Current!;
 			Instance? i = await DatamodelLoader.LoadModelFile(
-				World.Current,
+				world,
 				modelImportPath,
-				World.Current.Environment
+				world.Environment
 			);
 			if (i != null)
 			{
-				World.Current.CreatorContext.Selections.SelectOnly(i);
+				world.CreatorContext.Selections.SelectOnly(i);
 				session.RescanFolder();
 			}
 		}
@@ -597,10 +598,11 @@ public partial class CreatorInterface : Control, IScriptObject
 
 	public void ExportSelectedModel()
 	{
-		if (World.Current == null)
+		World? world = World.EditTarget;
+		if (world == null)
 			return;
 
-		List<Instance> instances = World.Current.CreatorContext.Selections.SelectedInstances;
+		List<Instance> instances = world.CreatorContext.Selections.SelectedInstances;
 		if (instances.Count == 0)
 		{
 			PopupAlert("Please select any instance before exporting");

@@ -87,7 +87,7 @@ public static class SelectionTransformTools
 
 	public static bool DropSelectionToSurface()
 	{
-		World? world = World.Current;
+		World? world = World.EditTarget;
 		Dynamic[] targets = GetTopLevelSelection();
 		if (world == null || targets.Length == 0)
 			return ReportRequirement("Select at least one 3D object to drop");
@@ -142,9 +142,10 @@ public static class SelectionTransformTools
 
 	private static Dynamic[] GetTopLevelSelection()
 	{
-		if (World.Current == null)
+		World? world = World.EditTarget;
+		if (world == null)
 			return [];
-		HashSet<Instance> selected = [.. World.Current.CreatorContext.Selections.SelectedInstances];
+		HashSet<Instance> selected = [.. world.CreatorContext.Selections.SelectedInstances];
 		return selected
 			.OfType<Dynamic>()
 			.Where(item =>
@@ -176,12 +177,13 @@ public static class SelectionTransformTools
 				if (GodotObject.IsInstanceValid(target.GDNode))
 					target.SetGlobalTransform(transform);
 		}
-		World.Current!.CreatorContext.History.RecordAppliedAction(
+		World world = World.EditTarget!;
+		world.CreatorContext.History.RecordAppliedAction(
 			title,
 			new BVCallback(_ => Apply(after)),
 			new BVCallback(_ => Apply(before))
 		);
-		World.Current.CreatorContext.Selections.RefreshProperties();
+		world.CreatorContext.Selections.RefreshProperties();
 	}
 
 	private static bool ReportRequirement(string message)

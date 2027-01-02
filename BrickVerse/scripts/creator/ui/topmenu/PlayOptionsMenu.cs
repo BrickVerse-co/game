@@ -59,6 +59,42 @@ public partial class PlayOptionsMenu : Control
 	private string _lastTeamCreateError = "";
 	private bool _statusInitialized;
 	private readonly System.Net.Http.HttpClient _headshotHttp = new();
+	private readonly Button _clientView = CreateViewButton("Client", "monitor", new("1f6feb"));
+	private readonly Button _serverView = CreateViewButton("Server", "cloud", new("238636"));
+
+	private static Button CreateViewButton(string text, string icon, Color color)
+	{
+		var button = new Button
+		{
+			Text = text,
+			Icon = GD.Load<Texture2D>($"res://assets/textures/creator/lucide/{icon}.svg"),
+			TooltipText = $"Switch the playtest to the {text} view",
+			ToggleMode = true,
+			FocusMode = FocusModeEnum.None,
+			SizeFlagsVertical = SizeFlags.ShrinkCenter,
+			CustomMinimumSize = new(78, 30),
+			Visible = false,
+		};
+		var active = new StyleBoxFlat { BgColor = color };
+		active.SetCornerRadiusAll(4);
+		active.SetContentMarginAll(6);
+		var idle = (StyleBoxFlat)active.Duplicate();
+		idle.BgColor = new Color(color, 0.25f);
+		button.AddThemeStyleboxOverride("normal", idle);
+		button.AddThemeStyleboxOverride("hover", idle);
+		button.AddThemeStyleboxOverride("pressed", active);
+		button.AddThemeStyleboxOverride("hover_pressed", active);
+		button.AddThemeConstantOverride("icon_max_width", 16);
+		return button;
+	}
+
+	private void UpdateViewButtons()
+	{
+		EmbeddedPlaytest? test = EmbeddedPlaytest.Switchable;
+		_clientView.Visible = _serverView.Visible = test != null;
+		_clientView.SetPressedNoSignal(test?.IsServerView == false);
+		_serverView.SetPressedNoSignal(test?.IsServerView == true);
+	}
 	private readonly Dictionary<string, Texture2D> _headshotCache = [];
 	private string _memberSignature = "";
 
@@ -89,6 +125,14 @@ public partial class PlayOptionsMenu : Control
 			_playBtn.AddThemeStyleboxOverride(state, style);
 		}
 		_playBtn.AddThemeConstantOverride("h_separation", 6);
+		int viewIndex = _stopBtn.GetIndex() + 1;
+		foreach (Button button in new[] { _clientView, _serverView })
+		{
+			playArea.AddChild(button);
+			playArea.MoveChild(button, viewIndex++);
+		}
+		_clientView.Pressed += () => EmbeddedPlaytest.Switchable?.SetServerView(false);
+		_serverView.Pressed += () => EmbeddedPlaytest.Switchable?.SetServerView(true);
 		var divider = new VSeparator { CustomMinimumSize = new(10, 30), SizeFlagsVertical = SizeFlags.ShrinkCenter };
 		divider.AddThemeStyleboxOverride("separator", new StyleBoxLine { Vertical = true, Color = new Color("303136"), Thickness = 1 });
 		playArea.AddChild(divider);
@@ -127,6 +171,7 @@ public partial class PlayOptionsMenu : Control
 		bool active = CreatorService.Singleton.LocalTestActive;
 		if (active != _wasLocalTestActive)
 			SetPlayTestState(active);
+		UpdateViewButtons();
 		UpdateConnectionIndicators();
 		RefreshSessionMembers();
 	}

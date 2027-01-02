@@ -176,25 +176,55 @@ public static class BV
 		DispatchLog(new() { Content = result, LogType = LogDispatcher.LogTypeEnum.Error });
 	}
 
-	public static void DispatchLog(LogDispatcher.LogData data)
+	/// <summary>
+	/// Writes to stdout and the recent log buffer only, for callers that dispatch their own log entry.
+	/// </summary>
+	internal static void WriteLocal(LogDispatcher.LogTypeEnum type, string message)
+	{
+		string result = (IsServer ? "[SERVER] " : "[CLIENT] ") + message;
+		if (!Globals.GDAvailable)
+			Console.WriteLine(result);
+		else if (type == LogDispatcher.LogTypeEnum.Error)
+		{
+			GD.PrintRich($"[color=red][ERROR] {result}[/color]");
+			GD.PushError(result);
+		}
+		else if (type == LogDispatcher.LogTypeEnum.Warning)
+			GD.PrintRich($"[color=yellow][WARN] {result}[/color]");
+		else
+			GD.Print(result);
+		Remember(type, result);
+	}
+
+	private static void Remember(LogDispatcher.LogTypeEnum type, string content)
 	{
 		lock (RecentLogLock)
 		{
-			RecentLogs.Enqueue($"[{DateTime.UtcNow:O}] [{data.LogType}] {data.Content}");
+			RecentLogs.Enqueue($"[{DateTime.UtcNow:O}] [{type}] {content}");
 			while (RecentLogs.Count > RecentLogLimit)
 				RecentLogs.Dequeue();
 		}
+	}
+
+	public static void DispatchLog(LogDispatcher.LogData data)
+	{
+		Remember(data.LogType, data.Content);
 		try
 		{
+			LogDispatcher? logger =
+				data.LogType != LogDispatcher.LogTypeEnum.Info
+					? World.Current?.ScriptService?.Logger
+					: null;
 #if CREATOR
+			// The logger writes to the console itself; only write directly when there is none.
 			// TODO: Turn this into an event instead?
-			CallOnMainThread(() =>
-			{
-				DebugConsole.Singleton?.NewLog(data);
-			});
+			if (logger == null)
+				CallOnMainThread(() =>
+				{
+					DebugConsole.Singleton?.NewLog(data);
+				});
 #endif
-			if (data.LogType != LogDispatcher.LogTypeEnum.Info)
-				World.Current?.ScriptService?.Logger.DispatchLog(data);
+			logger?.DispatchLog(data);
 		}
 		catch (Exception ex)
 		{

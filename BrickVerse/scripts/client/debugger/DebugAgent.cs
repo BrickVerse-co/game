@@ -378,6 +378,7 @@ public class DebugAgent
 			? world.New<ServerScript>(world.ScriptService)
 			: world.New<ClientScript>(world.ScriptService);
 		script.Name = "RuntimeConsoleExecutor";
+		script.IsConsoleCommand = true;
 		script.Source = source;
 		script.PermissionFlags =
 			ScriptPermissionFlags.CreatorAccess | ScriptPermissionFlags.ContextAccess;

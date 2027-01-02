@@ -538,12 +538,13 @@ public partial class InsertMenuPopup : PopupPanel
 
 	internal static void InsertClass(string className, Instance? target = null)
 	{
-		if (World.Current == null)
+		World? world = World.EditTarget;
+		if (world == null)
 		{
 			return;
 		}
 
-		Instance instance = Globals.LoadInstance<Instance>(className, World.Current)!;
+		Instance instance = Globals.LoadInstance<Instance>(className, world)!;
 		Instance parentTo;
 
 		if (target != null)
@@ -556,31 +557,31 @@ public partial class InsertMenuPopup : PopupPanel
 			{
 				// Default insert path
 				case Part:
-					parentTo = World.Current.Environment;
+					parentTo = world.Environment;
 					break;
 				case Light:
-					parentTo = World.Current.Lighting;
+					parentTo = world.Lighting;
 					break;
 				case GUI:
-					parentTo = World.Current.PlayerGUI;
+					parentTo = world.PlayerGUI;
 					break;
 				case UIField when instance is not GUI:
 				{
-					GUI? existingUI = (GUI?)World.Current.PlayerGUI.FindChild("GUI");
+					GUI? existingUI = (GUI?)world.PlayerGUI.FindChild("GUI");
 					if (existingUI == null)
 					{
-						existingUI = World.Current.New<GUI>();
-						existingUI.Parent = World.Current.PlayerGUI;
+						existingUI = world.New<GUI>();
+						existingUI.Parent = world.PlayerGUI;
 					}
 
 					parentTo = existingUI;
 					break;
 				}
 				case Script:
-					parentTo = World.Current.ScriptService;
+					parentTo = world.ScriptService;
 					break;
 				default:
-					parentTo = World.Current.Environment;
+					parentTo = world.Environment;
 					break;
 			}
 		}
@@ -592,12 +593,12 @@ public partial class InsertMenuPopup : PopupPanel
 			RecentClasses.RemoveRange(RecentLimit, RecentClasses.Count - RecentLimit);
 		instance.CreatorInserted();
 
-		World.Current.CreatorContext.History.CreateInstances([instance], parentTo);
-		World.Current.CreatorContext.Selections.SelectOnly(instance);
+		world.CreatorContext.History.CreateInstances([instance], parentTo);
+		world.CreatorContext.Selections.SelectOnly(instance);
 		if (instance is Dynamic dyn)
 		{
 			Datamodel.Environment.RayResult? hit =
-				World.Current.CreatorContext.Freelook.GetPlacementRay();
+				world.CreatorContext.Freelook.GetPlacementRay();
 			if (hit != null)
 			{
 				Vector3 surfacePoint = hit.Value.Position;
@@ -608,7 +609,7 @@ public partial class InsertMenuPopup : PopupPanel
 			}
 			else
 			{
-				dyn.Position = World.Current.CreatorContext.Freelook.GetPlacementPosition();
+				dyn.Position = world.CreatorContext.Freelook.GetPlacementPosition();
 			}
 
 			if (CreatorService.Interface.MoveSnapEnabled)
