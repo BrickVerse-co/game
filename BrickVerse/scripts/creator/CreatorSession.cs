@@ -277,7 +277,7 @@ public partial class CreatorSession : Node, IDisposable
 
 	private void SetupLuaDocs()
 	{
-		const string definitionSchemaVersion = "6";
+		const string definitionSchemaVersion = "8";
 		string expectedDefinitionVersion = $"{Globals.AppVersion}:luau-{definitionSchemaVersion}";
 		string luauRcPath = ProjectFolderPath.PathJoin(".luaurc");
 		string luauPath = BVProjectFolderPath.PathJoin("luau");
@@ -298,18 +298,17 @@ public partial class CreatorSession : Node, IDisposable
 		string versionData = File.ReadAllText(versionPath);
 
 		string definitionPath = luauPath.PathJoin("def.d.luau");
+		string definitions = File.Exists(definitionPath) ? File.ReadAllText(definitionPath) : "";
 		bool definitionsAreComplete =
-			File.Exists(definitionPath)
-			&& File.ReadLines(definitionPath)
-				.Any(static line => line.Trim() == "declare world: World")
-			&& File.ReadLines(definitionPath)
-				.Any(static line => line.Trim() == "declare game: World")
-			&& File.ReadLines(definitionPath)
-				.Any(static line => line.Trim() == "declare script: Script")
-			&& File.ReadLines(definitionPath)
-				.Any(static line =>
-					line.StartsWith("declare function print(", StringComparison.Ordinal)
-				);
+	File.Exists(definitionPath)
+	&& definitions.Split('\n')
+		.Any(static line => line.Trim() == "declare world: World")
+	&& definitions.Split('\n')
+		.Any(static line => line.Trim() == "declare game: World")
+	&& definitions.Split('\n')
+		.Any(static line => line.Trim() == "declare script: Script")
+	&& definitions.Contains("declare function print(", StringComparison.Ordinal)
+	&& LuaDefinitionGenerator.ContainsAllEnums(definitions);
 
 		if (
 			versionData != expectedDefinitionVersion

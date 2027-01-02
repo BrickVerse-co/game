@@ -123,7 +123,16 @@ public partial class Script : Instance
 	/// <summary>
 	/// Determine if this script should execute
 	/// </summary>
-	internal bool ShouldContinue => (this is ModuleScript || Ran) && IsEnabled && !IsDeleted;
+	internal bool ShouldContinue =>
+		(this is ModuleScript || Ran) && IsEnabled && !IsDeleted && IsInStreamedHierarchy();
+
+	private bool IsInStreamedHierarchy()
+	{
+		for (Instance? current = this; current != null; current = current.Parent)
+			if (current is Dynamic dynamic && !dynamic.IsStreamedIn)
+				return false;
+		return true;
+	}
 
 	public IScriptLanguageProvider LanguageProvider = null!;
 
@@ -142,6 +151,8 @@ public partial class Script : Instance
 		if (Ran)
 			return;
 		if (IsHidden)
+			return;
+		if (!IsInStreamedHierarchy())
 			return;
 		if (!IsEnabled)
 			return;

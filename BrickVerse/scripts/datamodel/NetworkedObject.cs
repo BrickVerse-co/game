@@ -2124,6 +2124,10 @@ public partial class NetworkedObject : IScriptObject
 			throw new InvalidOperationException("Cannot destroy a player, use Kick instead.");
 		if (IsDeleted)
 			return;
+		string[] descendantNetworkIDs =
+			Root?.Network?.IsServer == true && !DeletedAsChild
+				? GetNetworkDescendants().Select(item => item.NetworkedObjectID).ToArray()
+				: [];
 
 		Destroying?.Invoke();
 
@@ -2152,7 +2156,7 @@ public partial class NetworkedObject : IScriptObject
 		// Send remove command explicitly to make sure it's in order
 		if (Root != null && Root.Network != null && Root.Network.IsServer && !DeletedAsChild)
 		{
-			Root.Network.ReplicateSync.SendNetReplicateRemove(this);
+			Root.Network.ReplicateSync.SendNetReplicateRemove(this, descendantNetworkIDs);
 		}
 	}
 

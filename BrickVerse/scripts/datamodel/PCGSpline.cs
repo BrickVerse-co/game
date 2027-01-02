@@ -18,6 +18,7 @@ namespace BrickVerse.Datamodel;
 [Instantiable]
 public sealed partial class PCGSpline : Dynamic
 {
+	[ScriptEnum]
 	public enum InterpolationModeEnum
 	{
 		Linear,

@@ -12,6 +12,7 @@ using Godot;
 
 namespace BrickVerse.Datamodel.Services;
 
+[ScriptEnum]
 public enum AdShape
 {
 	Leaderboard,

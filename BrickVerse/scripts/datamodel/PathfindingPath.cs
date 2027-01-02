@@ -4,6 +4,7 @@ using Godot;
 
 namespace BrickVerse.Datamodel;
 
+[ScriptEnum]
 public enum PathStatus
 {
 	NotComputed,
