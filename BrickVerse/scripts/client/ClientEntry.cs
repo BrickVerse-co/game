@@ -71,6 +71,7 @@ public sealed partial class ClientEntry : Node3D
 	private string? _debugServerAddress;
 	private int? _debugServerPort;
 	private bool _returnToAppShell;
+	internal bool ReturnToShell => _returnToAppShell;
 
 	public ClientEntry()
 	{
