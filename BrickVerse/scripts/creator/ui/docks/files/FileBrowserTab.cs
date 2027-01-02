@@ -180,7 +180,10 @@ public partial class FileBrowserTab : Control
 
 		icon = GD.Load<Texture2D>(FileBrowserIconsPath.PathJoin(iconPath) + ".svg");
 		item.SetIcon(0, icon);
-		item.SetIconMaxWidth(0, 24);
+		item.SetIconMaxWidth(0, 18);
+		item.SetTooltipText(0, relativePath);
+		if (isFolder)
+			item.SetIconModulate(0, Color.FromHtml("#8FC3FF"));
 
 		if (BrowserTree.AutoSelects.Contains(relativePath))
 		{

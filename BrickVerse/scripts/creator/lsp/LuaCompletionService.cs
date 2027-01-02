@@ -12,6 +12,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using BrickVerse.Creator.LSP.Schemas;
+using BrickVerse.Creator.Managers;
 using BrickVerse.Datamodel;
 using BrickVerse.Shared;
 using BrickVerse.Utils;
@@ -77,7 +78,7 @@ public class LuaCompletionService(CreatorSession session)
 			FileName = NativeBinHelper.ResolveLuauLspBinPath(),
 			// Pass an absolute definition file so the server cannot lose BrickVerse
 			// globals when a project is opened from a path containing spaces.
-			Arguments = $"lsp --stdio --definitions=\"{definitionPath}\"",
+			Arguments = $"lsp --stdio --definitions=@bvproject=\"{definitionPath}\"",
 			RedirectStandardInput = true,
 			RedirectStandardOutput = true,
 			RedirectStandardError = true,
@@ -170,6 +171,7 @@ public class LuaCompletionService(CreatorSession session)
 		CancellationToken? cancelToken = null
 	)
 	{
+		if (_client == null || _isShutdown) return [];
 		LspCompletionItem[]? completionResult = await _client.RequestCompletionAsync(
 			context.ScriptPath,
 			context.CursorLine,
@@ -198,6 +200,12 @@ public class LuaCompletionService(CreatorSession session)
 					_ => CodeEdit.CodeCompletionKind.PlainText,
 				};
 
+				string insert = item.InsertText ?? item.Label ?? "";
+				if (item.TextEdit.ValueKind == JsonValueKind.Object
+					&& item.TextEdit.TryGetProperty("newText", out var edit))
+					insert = edit.GetString() ?? insert;
+				if (item.InsertTextFormat == 2)
+					insert = Regex.Replace(insert, @"\$\{\d+:([^}]*)\}|\$\{?\d+\}?", "$1");
 				items.Add(
 					new()
 					{
@@ -208,39 +216,35 @@ public class LuaCompletionService(CreatorSession session)
 							?? item.LabelDetails?.Description
 							?? FirstDocumentationLine(item.Documentation?.Value),
 						Documentation = item.Documentation?.Value ?? "",
-						InsertText = string.IsNullOrWhiteSpace(item.InsertText)
-							? item.Label ?? ""
-							: item.InsertText,
+						InsertText = insert,
 					}
 				);
 			}
 		}
 
-		AddDatamodelChildCompletions(context, items);
-
 		return items;
 	}
 
-	private void AddDatamodelChildCompletions(
+	public Type? AddDatamodelChildCompletions(
 		CodeEditCompletionContext context,
 		List<CodeEditCompletionItem> items
 	)
 	{
 		if (context.CursorLine < 0 || context.CursorLine >= context.Content.Split('\n').Length)
-			return;
+			return null;
 		string line = context.Content.Split('\n')[context.CursorLine].TrimEnd('\r');
 		int column = Math.Clamp(context.CursorColumn, 0, line.Length);
 		string beforeCaret = line[..column];
 		Match access = Regex.Match(
 			beforeCaret,
-			@"(?<root>world|game|script)(?<path>(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\.(?<prefix>[A-Za-z_][A-Za-z0-9_]*)?$"
+			@"(?<root>world|game|script)(?<path>(?:\.[A-Za-z_][A-Za-z0-9_]*)*)[.:](?<prefix>[A-Za-z_][A-Za-z0-9_]*)?$"
 		);
 		if (!access.Success)
-			return;
+			return null;
 
 		Instance? target = ResolveCompletionRoot(access.Groups["root"].Value, context.ScriptPath);
 		if (target == null)
-			return;
+			return null;
 
 		foreach (
 			string segment in access
@@ -250,7 +254,7 @@ public class LuaCompletionService(CreatorSession session)
 		{
 			target = segment == "Parent" ? target.Parent : target.FindChild(segment);
 			if (target == null)
-				return;
+				return null;
 		}
 
 		string prefix = access.Groups["prefix"].Value;
@@ -275,6 +279,7 @@ public class LuaCompletionService(CreatorSession session)
 				new CodeEditCompletionItem
 				{
 					DisplayText = child.Name,
+					Icon = CreatorIconRegistry.Resolve(child),
 					InsertText = child.Name,
 					Kind = CodeEdit.CodeCompletionKind.Member,
 					Detail = $"{child.ClassName} child",
@@ -283,7 +288,9 @@ public class LuaCompletionService(CreatorSession session)
 				}
 			);
 		}
-		items.InsertRange(0, children);
+		if (!beforeCaret.Contains(':') || beforeCaret.LastIndexOf('.') > beforeCaret.LastIndexOf(':'))
+			items.InsertRange(0, children);
+		return target.GetType();
 	}
 
 	private Instance? ResolveCompletionRoot(string rootName, string scriptPath)
@@ -373,6 +380,7 @@ public class LuaCompletionService(CreatorSession session)
 
 public struct CodeEditCompletionItem
 {
+	public Texture2D? Icon { get; set; }
 	public string DisplayText { get; set; }
 	public CodeEdit.CodeCompletionKind Kind { get; set; }
 	public string InsertText { get; set; }

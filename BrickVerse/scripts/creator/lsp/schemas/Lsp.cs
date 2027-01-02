@@ -271,6 +271,9 @@ public class LspCompletionItem
 	[JsonPropertyName("insertTextFormat")]
 	public int InsertTextFormat { get; set; }
 
+	[JsonPropertyName("textEdit")]
+	public JsonElement TextEdit { get; set; }
+
 	[JsonPropertyName("command")]
 	public LspCommand? Command { get; set; }
 

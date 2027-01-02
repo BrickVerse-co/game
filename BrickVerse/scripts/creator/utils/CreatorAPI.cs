@@ -117,6 +117,16 @@ public static class CreatorAPI
 		return JsonDocument.Parse(await response.Content.ReadAsStringAsync());
 	}
 
+	internal static async Task<string> RequestForgeTicket(CancellationToken cancellation)
+	{
+		if (!IsUserAuthenticated) throw new AuthenticationException("Creator sign-in required.");
+		using var response = await _client.PostAsync(
+			Globals.ApiEndpoint.PathJoin("/v3/auth/creator-forge/issue"), new ByteArrayContent([]), cancellation);
+		response.EnsureSuccessStatusCode();
+		using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellation));
+		return document.RootElement.GetProperty("ticket").GetString()!;
+	}
+
 	public static async Task<JsonDocument> GetAuthenticatedJson(string apiPath)
 	{
 		if (!IsUserAuthenticated || string.IsNullOrWhiteSpace(Token))

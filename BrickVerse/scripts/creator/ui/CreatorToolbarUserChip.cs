@@ -151,7 +151,9 @@ public sealed partial class CreatorToolbarUserChip : HBoxContainer
 		CreatorAPI.ToolbarIdentity? identity = CreatorAPI.CurrentToolbarIdentity;
 		OpenIdUserInfoResponse? openId = CreatorAPI.CurrentUserInfo;
 
-		string username = ResolveUsername(identity, openId);
+		string username = CreatorAPI.IsAuthenticationChecking && !CreatorAPI.IsUserAuthenticated
+			? "Checking session…"
+			: ResolveUsername(identity, openId);
 		_usernameMenu.Text = Compact ? "" : username;
 		_usernameMenu.TooltipText = username;
 		TooltipText = username;
@@ -161,6 +163,12 @@ public sealed partial class CreatorToolbarUserChip : HBoxContainer
 		_ = UpdateAvatarAsync(headshotUrl);
 
 		UpdateBadge(identity);
+	}
+
+	public override void _Process(double delta)
+	{
+		if (_usernameMenu.TooltipText == "Checking session…" && !CreatorAPI.IsAuthenticationChecking)
+			RefreshDisplay();
 	}
 
 	private void UpdateMenuState()

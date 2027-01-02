@@ -55,16 +55,31 @@ public sealed class ScriptEnumGenerator : IIncrementalGenerator
 			)
 			.Collect();
 
+		var propertyEnums = context.SyntaxProvider.ForAttributeWithMetadataName(
+			"BrickVerse.Attributes.ScriptPropertyAttribute",
+			static (node, _) => node is PropertyDeclarationSyntax,
+			static (ctx, _) => ((IPropertySymbol)ctx.TargetSymbol).Type as INamedTypeSymbol
+		).Where(static type => type?.TypeKind == TypeKind.Enum).Collect();
+
 		context.RegisterSourceOutput(
-			enumSymbols,
-			static (spc, entries) =>
+			enumSymbols.Combine(propertyEnums),
+			static (spc, input) =>
 			{
-				if (ReportDuplicates(spc, entries))
+				var entries = input.Left.ToBuilder();
+				var registered = new HashSet<string>(entries.Select(entry => entry.FullTypeRef));
+				foreach (var type in input.Right.OrderBy(type => type!.Name, StringComparer.Ordinal))
+				{
+					var fullName = type!.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+					if (!registered.Add(fullName)) continue;
+					entries.Add(new EnumEntry(type.Name, fullName, false, type.Locations.FirstOrDefault() ?? Location.None));
+				}
+				var allEntries = entries.ToImmutable();
+				if (ReportDuplicates(spc, allEntries))
 					return;
 
 				spc.AddSource(
 					"ScriptEnumMapInitializer.g.cs",
-					SourceText.From(GenerateEnumMapSource(entries), Encoding.UTF8)
+					SourceText.From(GenerateEnumMapSource(allEntries), Encoding.UTF8)
 				);
 			}
 		);

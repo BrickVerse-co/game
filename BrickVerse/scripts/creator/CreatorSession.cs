@@ -301,6 +301,8 @@ public partial class CreatorSession : Node, IDisposable
 		bool definitionsAreComplete =
 			File.Exists(definitionPath)
 			&& File.ReadLines(definitionPath)
+				.Any(static line => line.Trim() == "declare world: World")
+			&& File.ReadLines(definitionPath)
 				.Any(static line => line.Trim() == "declare game: World")
 			&& File.ReadLines(definitionPath)
 				.Any(static line => line.Trim() == "declare script: Script")

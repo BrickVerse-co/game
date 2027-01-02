@@ -178,8 +178,8 @@ public partial class CreatorInterface : Control, IScriptObject
 		ApplyThemeMode();
 		GetTree().NodeAdded += OnSceneTreeNodeAdded;
 		ApplyUIScale();
-		ApplyWindowFrame();
 		ApplyFullscreen();
+		ApplyWindowFrame();
 		ApplyVSync();
 		ApplyFpsCap();
 		WhatsNewPopup.CheckForUpdates();
@@ -208,6 +208,7 @@ public partial class CreatorInterface : Control, IScriptObject
 				break;
 			case SharedSettingKeys.Display.Fullscreen:
 				ApplyFullscreen();
+				ApplyWindowFrame();
 				break;
 			case SharedSettingKeys.Display.VSync:
 				ApplyVSync();
@@ -388,7 +389,7 @@ public partial class CreatorInterface : Control, IScriptObject
 
 	private static void ApplyWindowFrame()
 	{
-		if (Globals.IsInGDEditor || !OS.HasFeature("desktop"))
+		if (!OS.HasFeature("desktop") || DisplayServer.GetName() == "headless")
 			return;
 
 		DisplayServer.WindowSetFlag(
@@ -1332,11 +1333,22 @@ public partial class CreatorInterface : Control, IScriptObject
 		PopupWindow(dialog);
 	}
 
+	internal void AttachModalBackdrop(Window window)
+	{
+		var layer = new CanvasLayer { Layer = 100, Visible = window.Visible };
+		var shade = new ColorRect { Color = new Color(0.015f, 0.02f, 0.035f, 0.64f) };
+		AddChild(layer);
+		layer.AddChild(shade);
+		shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+		window.VisibilityChanged += () => layer.Visible = window.Visible;
+		window.TreeExiting += layer.QueueFree;
+	}
+
 	public void PopupWindow(Window window, bool toolWindow = false)
 	{
 		window.Visible = false;
 		window.ForceNative = true;
-		window.Exclusive = false;
+		window.Exclusive = !toolWindow;
 		window.Transient = !toolWindow;
 		window.AlwaysOnTop = !toolWindow;
 		window.Theme = Theme;
@@ -1346,6 +1358,7 @@ public partial class CreatorInterface : Control, IScriptObject
 		window.Size = (Vector2I)((Vector2)window.Size * uiScale);
 
 		AddChild(window);
+		if (!toolWindow) AttachModalBackdrop(window);
 		window.PopupCentered();
 	}
 

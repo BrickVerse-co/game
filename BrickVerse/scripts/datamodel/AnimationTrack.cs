@@ -22,6 +22,12 @@ public sealed partial class AnimationTrack : Instance
 	private AnimationPlayer? _objectPlayer;
 	private InstanceAnimationBinding? _instanceBinding;
 
+	public override void Init()
+	{
+		base.Init();
+		SetProcess(true);
+	}
+
 	[ScriptProperty]
 	public bool IsPlaying => _isPlaying;
 
@@ -201,13 +207,13 @@ public sealed partial class AnimationTrack : Instance
 		ReleaseObjectPlayer();
 		_instanceBinding?.Dispose();
 		_instanceBinding = new InstanceAnimationBinding(target, clip);
-		SetProcess(true);
 		NotifyPlayed();
 	}
 
 	public override void Process(double delta)
 	{
 		base.Process(delta);
+		if (!_isPlaying) return;
 		if (_instanceBinding != null)
 		{
 			UpdatePlayback(_timePosition + (float)delta * _speed, true);

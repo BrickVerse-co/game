@@ -1146,9 +1146,9 @@ public sealed partial class Menu : PanelContainer
 
 	private void BuildDockRail()
 	{
-		var rail = GetNode<VBoxContainer>("../DockRail/Scroll/Actions");
+		var rail = GetNode<VBoxContainer>("../DockRail/Layout/Scroll/Actions");
 		rail.AddChild(new Control());
-		var workspace = rail.GetNode<Control>("../../..");
+		var workspace = rail.GetNode<Control>("../../../..");
 		var market = new PanelContainer { Name = "Marketplace", Visible = false, ZIndex = 2 };
 		workspace.CallDeferred(Node.MethodName.AddChild, market);
 		var right = workspace.GetNode<Control>("Splitter/Right");
@@ -1160,7 +1160,7 @@ public sealed partial class Menu : PanelContainer
 		right.ItemRectChanged += FitMarket;
 		workspace.Resized += FitMarket;
 		FitMarket();
-		var group = new ButtonGroup();
+		rail.AddThemeConstantOverride("separation", 6);
 		var choices = new Dictionary<string, Button>();
 		foreach (var (panel, icon, tooltip) in new[]
 		{
@@ -1172,15 +1172,34 @@ public sealed partial class Menu : PanelContainer
 			("Script", "file-code", "Script editor"),
 			("Forge", "sparkles", "Forge AI"),
 			("Team", "users", "Collaboration"),
+			("Team Chat", "messages", "Team chat"),
+			("Explorer", "network", "Explorer"),
+			("Properties", "settings-2", "Properties"),
+			("Output", "terminal", "Output"),
+			("Problems", "triangle-alert", "Problems"),
+			("Debugger", "code-xml", "Debugger"),
+			("Search", "search", "Find in files"),
+			("History", "history", "World backups and restore"),
+			("Commands", "layout-grid", "Command palette"),
 			("Settings", "settings", "Editor settings"),
 		})
 		{
-			bool dock = panel is not ("Settings" or "Team");
+			bool dock = panel is not ("Settings" or "Team" or "Search" or "History" or "Commands");
+			if (panel is "Explorer" or "Output" or "Search")
+			{
+				var separator = new ColorRect
+				{
+					Color = new Color("303236"), CustomMinimumSize = new(24, 1),
+					SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+				};
+				rail.AddChild(separator);
+			}
 			var button = new Button
 			{
-				Icon = GD.Load<Texture2D>($"res://assets/textures/creator/lucide/{icon}.svg"),
+				Icon = GD.Load<Texture2D>(icon == "messages" ? "res://assets/textures/ui-icons/messages.svg"
+					: $"res://assets/textures/creator/lucide/{icon}.svg"),
 				IconAlignment = HorizontalAlignment.Center, ThemeTypeVariation = "CreatorRailButton",
-				TooltipText = tooltip, ToggleMode = dock, ButtonGroup = dock ? group : null,
+				TooltipText = tooltip, ToggleMode = dock,
 				CustomMinimumSize = new Vector2(34, 34),
 				SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
 			};
@@ -1209,7 +1228,15 @@ public sealed partial class Menu : PanelContainer
 					return;
 				}
 				market.Hide();
-				if (panel == "Settings")
+				if (panel == "Search")
+					FindInFilesPopup.Open();
+				else if (panel == "Commands")
+					CommandPalettePopup.Open();
+				else if (panel == "History")
+				{
+					if (CreatorService.CurrentSession != null) CreatorDataToolsWindow.Open(3);
+				}
+				else if (panel == "Settings")
 					CreatorService.Interface.OpenSettings();
 				else if (panel == "Team")
 				{
@@ -1223,12 +1250,51 @@ public sealed partial class Menu : PanelContainer
 				}
 				else if (panel == "Forge")
 					DockManager.OpenPanel("Forge");
-				else if (panel is "Script" or "Terrain Editor")
-					DockManager.ApplyWorkspace(panel == "Script" ? "Script" : "Terrain");
+				else if (panel == "Script")
+					DockManager.ApplyWorkspace("Script");
+				else if (panel == "Terrain Editor")
+					DockManager.OpenPanel(panel);
 				else
 					DockManager.OpenPanel(panel);
 			};
-			rail.AddChild(button);
+			if (panel == "Settings")
+				rail.GetNode<VBoxContainer>("../..").AddChild(button);
+			else rail.AddChild(button);
+			if (panel == "History") button.Disabled = CreatorService.CurrentSession == null;
+			if (dock && panel is not ("Marketplace" or "Script"))
+			{
+				var menu = new PopupMenu();
+				button.AddChild(menu);
+				menu.AddItem("Show " + tooltip, 0);
+				menu.AddItem("Open in separate window", 1);
+				menu.AddSeparator();
+				menu.AddItem("Close panel", 2);
+				menu.IdPressed += id =>
+				{
+					if (id == 0) DockManager.OpenPanel(panel);
+					else if (id == 1)
+					{
+						if (DockManager.OpenPanel(panel)) DockManager.PopOutPanel(panel);
+					}
+					else if (id == 2) DockManager.ClosePanel(panel);
+					RefreshRail();
+				};
+				button.GuiInput += input =>
+				{
+					if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true, DoubleClick: true })
+					{
+						button.AcceptEvent();
+						button.SetPressedNoSignal(false);
+						DockManager.CollapsePanel(panel);
+						return;
+					}
+					if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) return;
+					menu.SetItemDisabled(menu.GetItemIndex(2), !DockManager.IsPanelOpen(panel));
+					menu.Position = (Vector2I)button.GetScreenPosition() + new Vector2I(38, 0);
+					menu.Popup();
+					button.AcceptEvent();
+				};
+			}
 			button.MouseEntered += () =>
 			{
 				if (workspace.GetNodeOrNull("RailHint") != null) return;
@@ -1251,37 +1317,48 @@ public sealed partial class Menu : PanelContainer
 				button.Pressed += RemoveHint;
 			};
 			choices[panel] = button;
+			button.Pressed += RefreshRail;
 			button.Draw += () =>
 			{
 				if (button.ButtonPressed)
 					button.DrawRect(new Rect2(-6, 5, 2, 24), new Color("B8C9E2"));
 			};
 		}
+		void RefreshRail()
+		{
+			foreach ((string id, Button button) in choices)
+			{
+				if (id == "History") button.Disabled = CreatorService.CurrentSession == null;
+				if (!button.ToggleMode) continue;
+				bool active = id switch
+				{
+					"Marketplace" => market.Visible,
+					"Script" => DockManager.Workspace == "Script" && DockManager.IsPanelActive("FileBrowser"),
+					"FileBrowser" => DockManager.Workspace != "Script" && DockManager.IsPanelActive(id),
+					_ => DockManager.IsPanelActive(id),
+				};
+				button.SetPressedNoSignal(active && (!market.Visible || id is "Marketplace" or "Explorer" or "Properties"));
+			}
+		}
 		void SyncRail(string workspace)
 		{
 			market.Hide();
-			string active = workspace switch
-			{
-				"Script" => "Script",
-				"Terrain" => "Terrain Editor",
-				"Forge AI" => "Forge",
-				_ => DockManager.IsPanelActive("FileBrowser") ? "FileBrowser"
-					: DockManager.IsPanelActive("AssetManager") ? "AssetManager" : "Toolbox",
-			};
-			foreach ((string id, Button button) in choices)
-				if (button.ToggleMode)
-					button.SetPressedNoSignal(id == active);
+			RefreshRail();
 		}
 		void OnPanelOpened(string id)
 		{
 			market.Hide();
-			if (choices.TryGetValue(id, out var selected) && selected.ToggleMode)
-				selected.SetPressedNoSignal(true);
+			RefreshRail();
 		}
+		market.VisibilityChanged += RefreshRail;
+		workspace.GetNode<Control>("Splitter/Right").VisibilityChanged += RefreshRail;
+		workspace.GetNode<Control>("Splitter/Left").VisibilityChanged += RefreshRail;
+		DockManager.PanelStateChanged += RefreshRail;
 		DockManager.PanelOpened += OnPanelOpened;
 		DockManager.WorkspaceChanged += SyncRail;
 		TreeExiting += () =>
 		{
+			DockManager.PanelStateChanged -= RefreshRail;
 			DockManager.PanelOpened -= OnPanelOpened;
 			DockManager.WorkspaceChanged -= SyncRail;
 		};

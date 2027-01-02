@@ -22,6 +22,7 @@ public partial class LoadOverlay : Control
 
 	[Export]
 	private ProgressBar _progressBar = null!;
+	private Label _activity = null!;
 
 	public LoadOverlay()
 	{
@@ -31,13 +32,23 @@ public partial class LoadOverlay : Control
 	public override void _Ready()
 	{
 		CreatorService.Interface.LoadOverlay = this;
+		_activity = GetNode<Label>("CenterContainer/LoadingCard/CardMargin/CardContent/Footer/Activity");
+		_progressBar.ValueChanged += _ => UpdatePercentage();
+		_progressBar.Changed += UpdatePercentage;
+		UpdatePercentage();
 		base._Ready();
+	}
+
+	private void UpdatePercentage()
+	{
+		_activity.Text = _progressBar.Indeterminate ? "Preparing…" : $"{_progressBar.Ratio:P0}";
 	}
 
 	public new void Show()
 	{
 		if (!IsInsideTree())
 			return;
+		_progressBar.Indeterminate = true;
 		SetProgress(0);
 		SetDetail("");
 		Visible = true;
@@ -83,7 +94,9 @@ public partial class LoadOverlay : Control
 		Callable
 			.From(() =>
 			{
+				_progressBar.Indeterminate = val <= 0;
 				_progressBar.Value = val;
+				UpdatePercentage();
 			})
 			.CallDeferred();
 	}
@@ -114,8 +127,8 @@ public static class LoadOverlayExtensions
 				return;
 
 			overlay.SetStatus($"{p.Status} ({p.Current}/{p.Total})");
-			overlay.SetProgress(p.Current);
 			overlay.SetMaxProgress(p.Total);
+			overlay.SetProgress(p.Current);
 		});
 	}
 }
