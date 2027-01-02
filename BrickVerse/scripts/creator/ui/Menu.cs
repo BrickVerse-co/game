@@ -971,9 +971,11 @@ public sealed partial class Menu : PanelContainer
 		);
 
 		_menus.Add(
-			new() { Title = "Painter" },
+			new() { Title = "UGC" },
 			[
 				new MenuButtonItem { Text = "Pixel painter...", Pressed = PixelPainter.Open },
+				new MenuButtonItem { Text = "Clothing maker (2D UGC)...", Pressed = PixelPainter.OpenClothing },
+				new MenuButtonItem { Text = "Publish 3D UGC...", Pressed = UgcAccessoryWindow.Open },
 			]
 		);
 
